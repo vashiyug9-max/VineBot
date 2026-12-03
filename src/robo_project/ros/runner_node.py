@@ -21,16 +21,16 @@ from robo_project.common.basic_types import PoseMeters, PosePixels
 # Uses the SAME grid, resolution and origin that publish_map() sends on /map
 # (and that motion_planner.py plans on), so the guard and the planner always
 # agree about what is free space.  Internal convention: 1 = free, 0 = wall.
-MAP_RESOLUTION = 0.02       # must match the resolution in publish_map()
+# The map resolution comes from the sketch config (config/sketches/<name>.yaml): self.mfm.map_resolution
 FORWARD_LOOKAHEAD_M = 0.10  # don't drive forward if the cell this far ahead is not free
 
 # ── Path follower tuning ──────────────────────────────────────────────────────
 WAYPOINT_TOLERANCE_M = 0.25  # intermediate waypoint counts as reached within this distance
 WAYPOINT_PASSED_M = 0.40     # ...or within this distance once it is behind the robot
 GOAL_TOLERANCE_M = 0.10      # final waypoint (the goal) tolerance
-LIN_VEL = 0.3                # m/s when driving
-MIN_LIN_VEL = 0.1            # m/s: slow down to this when approaching the goal
-MAX_ANG_VEL = 0.8            # rad/s
+LIN_VEL = 0.2                # m/s when driving
+MIN_LIN_VEL = 0.1           # m/s: slow down to this when approaching the goal
+MAX_ANG_VEL = 0.4            # rad/s
 ANG_GAIN = 1.5               # angular.z = ANG_GAIN * heading error (clamped)
 # Turning on the spot (the robot stops driving) only for sharp turns: start above TURN_IN_PLACE_ERR, then keep
 # turning until the heading error is below TURN_IN_PLACE_EXIT (hysteresis: no stop-go flicker). Smaller corners
@@ -86,6 +86,8 @@ BLOCKED_AHEAD_M = 0.25       # reported obstacle position: this far ahead of the
 class RunnerNode(Node):
     def __init__(self):
         super().__init__('runner_node')
+        # hand-drawn map: config/sketches/<name>.yaml (or a path); '' = env ROBO_SKETCH_MAP or imr_lab8
+        self.sketch = str(self.declare_parameter('sketch_map', '').value)
 
         print("\n" + "="*50, flush=True)
         print("🚀 RUNNER NODE INITIALIZING (NO ML / NO LOCALIZATION)...", flush=True)
@@ -102,7 +104,11 @@ class RunnerNode(Node):
         self.map_pub = self.create_publisher(OccupancyGrid, '/map', map_qos)
         self.tf_broadcaster = TransformBroadcaster(self)
         self.latest_odom_msg_for_tf = None
-        self.rviz_tf_timer = self.create_timer(0.05, self._publish_stable_rviz_tf_timer)
+        # map -> odom comes from the particle filter (sketch_pf_node, the localized pose). A fixed zero
+        # map -> odom here put the robot model at the raw odometry pose (real robot: where the Roboteq was
+        # switched on = map origin). Only for runs WITHOUT the particle filter: identity_map_odom_tf:=true
+        if bool(self.declare_parameter('identity_map_odom_tf', False).value):
+            self.rviz_tf_timer = self.create_timer(0.05, self._publish_stable_rviz_tf_timer)
 
         # Publishers
         self.cmd_vel_pub = self.create_publisher(Twist, '/cmd_vel', 1)
@@ -113,6 +119,13 @@ class RunnerNode(Node):
             PoseStamped, '/runner_current_waypoint', 10)
         self.blocked_pub = self.create_publisher(PointStamped, '/blocked_point', 10)
         self._reset_stall()
+        # Safety gate (vinebot_bringup motion_confirm) between /cmd_vel and the motors: while it HOLDS the robot
+        # (waiting for the operator's 'y'), standing still is expected - not an obstacle. The stall check only
+        # counts driving that passed the gate. No gate running (no messages on gate_topic) = old behaviour.
+        self._gate_seen = False
+        self._gate_fwd_t = 0.0
+        self.create_subscription(Twist, str(self.declare_parameter('gate_topic', '/cmd_vel_confirmed').value),
+                                 self._gate_callback, 10)
 
         self.cb_group = ReentrantCallbackGroup()
 
@@ -161,7 +174,7 @@ class RunnerNode(Node):
 
         print("⏳ Loading map in the background...", flush=True)
         try:
-            self.mfm = MapFrameManager(use_discrete_state_space=True)
+            self.mfm = MapFrameManager(use_discrete_state_space=True, sketch=self.sketch)
             self.setup_complete = True
             print("✅ BACKGROUND LOAD COMPLETE! Map is now actively broadcasting.", flush=True)
         except Exception as e:
@@ -203,17 +216,18 @@ class RunnerNode(Node):
         grid_map = self.mfm.map
         if grid_map is None: return
 
-        # map -> odom is published by _publish_stable_rviz_tf_timer (20 Hz);
-        # not repeated here, so it has a single source.
+        # map -> odom is published by sketch_pf_node (or _publish_stable_rviz_tf_timer
+        # with identity_map_odom_tf:=true); not repeated here, so it has a single source.
         msg = OccupancyGrid()
         msg.header.frame_id = 'map'
         msg.header.stamp = self.get_clock().now().to_msg()
-        resolution = 0.02
+        resolution = float(self.mfm.map_resolution)
         msg.info.resolution = resolution
         msg.info.height = int(grid_map.shape[0])
         msg.info.width = int(grid_map.shape[1])
-        msg.info.origin.position.x = float(-(grid_map.shape[1] / 2.0) * resolution)
-        msg.info.origin.position.y = float(-(grid_map.shape[0] / 2.0) * resolution)
+        # map centre at (0, 0) + the sketch's shift_m (config/sketches/<name>.yaml)
+        msg.info.origin.position.x = float(-(grid_map.shape[1] / 2.0) * resolution + self.mfm.map_shift[0])
+        msg.info.origin.position.y = float(-(grid_map.shape[0] / 2.0) * resolution + self.mfm.map_shift[1])
         msg.info.origin.orientation.w = 1.0
 
         # Standard ROS values: 0 = free, 100 = occupied.  OccupancyGrid row 0
@@ -463,9 +477,10 @@ class RunnerNode(Node):
             self._pivoting = False
             self._pivot_dir = None
             self._recovery_t0 = None
-        if self._pivoting and self._recovery_t0 is not None:
+        t_rec = self._recovery_t0      # read once: a new path (other callback thread) may reset it meanwhile
+        if self._pivoting and t_rec is not None:
             d = self._choose_turn(angle_err)
-            if d == 0 and time.time() - self._recovery_t0 < RECOVERY_MAX_S:
+            if d == 0 and time.time() - t_rec < RECOVERY_MAX_S:
                 now = time.time()
                 if self._move is None or now >= self._move[2]:
                     c, s_ = math.cos(ryaw), math.sin(ryaw)
@@ -485,7 +500,7 @@ class RunnerNode(Node):
                     self._drive_prev = None
                     self._publish_cmd_vel(self._move[0], self._move[1])
                     return
-            print(f"   manoeuvre done after {time.time() - self._recovery_t0:.1f} s - turning now.", flush=True)
+            print(f"   manoeuvre done after {time.time() - t_rec:.1f} s - turning now.", flush=True)
             self._recovery_t0 = None
             self._move = None
             self._plan = []
@@ -540,6 +555,14 @@ class RunnerNode(Node):
             self._publish_cmd_vel(lin, ang)
             self._drive_prev = (time.time(), rx, ry, ryaw, lin)
 
+    def _gate_callback(self, msg: Twist):
+        self._gate_seen = True
+        if msg.linear.x > 0.01:
+            self._gate_fwd_t = time.time()
+
+    def _gate_holds(self, now: float) -> bool:
+        return self._gate_seen and now - self._gate_fwd_t > 0.3
+
     def _reset_stall(self):
         self._drive_prev = None   # (time, x, y, yaw, commanded speed) of the last forward command
         self._stall_expected = 0.0
@@ -551,7 +574,7 @@ class RunnerNode(Node):
         now = time.time()
         prev = self._drive_prev
         self._drive_prev = None
-        if prev is not None:
+        if prev is not None and not self._gate_holds(now):
             t0, x0, y0, yaw0, v = prev
             self._stall_expected += v * (now - t0)
             self._stall_actual += (rx - x0) * math.cos(yaw0) + (ry - y0) * math.sin(yaw0)
@@ -797,8 +820,10 @@ class RunnerNode(Node):
             return True  # map not loaded yet: don't block anything
         grid = self.mfm.map
         H, W = grid.shape
-        col = math.floor(x / MAP_RESOLUTION + W / 2.0)
-        row = H - 1 - math.floor(y / MAP_RESOLUTION + H / 2.0)  # image rows are flipped vs /map
+        res = self.mfm.map_resolution
+        sx, sy = self.mfm.map_shift
+        col = math.floor((x - sx) / res + W / 2.0)
+        row = H - 1 - math.floor((y - sy) / res + H / 2.0)  # image rows are flipped vs /map
         if not (0 <= row < H and 0 <= col < W):
             return False
         return grid[row, col] == 1

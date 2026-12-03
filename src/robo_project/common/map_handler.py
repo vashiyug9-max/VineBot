@@ -113,8 +113,11 @@ class MapFrameManager(CoarseMapProcessor):
     inv_map_with_border = None
     use_discrete_state_space = False
     show_obs_gen_debug: bool = False
+    map_shift = (0.0, 0.0)
 
-    def __init__(self, use_discrete_state_space: bool):
+    def __init__(self, use_discrete_state_space: bool, sketch: str = ""):
+        # sketch: config/sketches/<name>.yaml or a path; empty = env ROBO_SKETCH_MAP, else "imr_lab8"
+        self.sketch = sketch or os.environ.get("ROBO_SKETCH_MAP", "") or "imr_lab8"
         super().__init__()
         self.use_discrete_state_space = use_discrete_state_space
         with open(os.path.join(self.pkg_path, "config/config.yaml"), 'r') as file:
@@ -131,54 +134,26 @@ class MapFrameManager(CoarseMapProcessor):
         self.setup_map()
 
     def setup_map(self):
-        # 🟢 Load the raw smartphone sketch: <workspace>/src/resources/sketch_map_imr_lab8.jpeg,
-        # found above this file (works from src/ and install/, whatever the workspace is called)
-        map_path = os.path.expanduser('~/robo_project_ws/src/resources/sketch_map_imr_lab8.jpeg')
-        for parent in Path(__file__).resolve().parents:
-            cand = parent / "src" / "resources" / "sketch_map_imr_lab8.jpeg"
-            if cand.exists():
-                map_path = str(cand)
-                break
+        # Hand-drawn map with its REAL size from config/sketches/<name>.yaml (common/sketch_map.py):
+        # threshold paper / pen, close pen-stroke gaps, keep the main free area, scale to metres.
+        # map_resolution = m per cell that /map is published with (imr_lab8.yaml reproduces the previous
+        # 0.02 m map exactly, so the Habitat scene stays lined up with it).
+        from robo_project.common.sketch_map import load_sketch
         try:
-            img = cv2.imread(map_path, cv2.IMREAD_GRAYSCALE)
-            if img is None:
-                raise FileNotFoundError(f"Image not found at {map_path}")
-            
-            # 🟢 CRITICAL FIX: Shrink the massive phone photo so it doesn't freeze the system memory
-            scale_percent = 20 # Compress to 20% of original size
-            width = int(img.shape[1] * scale_percent / 100)
-            height = int(img.shape[0] * scale_percent / 100)
-            dim = (width, height)
-            img = cv2.resize(img, dim, interpolation = cv2.INTER_AREA)
-
-            # 🟢 Threshold adjusted: White paper (>150) becomes 1 (free), blue pen (<150) becomes 0 (walls)
-            _, binary_map = cv2.threshold(img, 150, 1, cv2.THRESH_BINARY)
-
-            # 🟢 Make the scribbled walls solid. The walls are drawn as pen scribbles, and the white
-            # gaps between the strokes were "free" cells inside the walls: the robot could end up
-            # in such a gap (Habitat's room is wider than the drawing) where every direction is a
-            # pen stroke -> runner_node's look-ahead blocked it forever. So:
-            #  1. close gaps between strokes (< ~18 cm; doorways/corridors are far wider),
-            #  2. keep only the main free area (the room); isolated white specks inside walls and
-            #     the paper outside the drawn outer wall become wall.
-            walls = (binary_map == 0).astype(np.uint8)
-            walls = cv2.morphologyEx(walls, cv2.MORPH_CLOSE,
-                                     cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9)))
-            free = (1 - walls).astype(np.uint8)
-            n_lab, labels, stats, _ = cv2.connectedComponentsWithStats(free, connectivity=4)
-            if n_lab > 1:
-                main = 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))
-                free = (labels == main).astype(np.uint8)
-            binary_map = free
-
-            self.map = binary_map.astype(int)
-            self.map_with_border = self.map.copy()
-            self.occ_map = self.map.copy()
-            _logger.info(f"✅ SUCCESS: Resized and loaded raw physical sketch from {map_path}")
+            sm = load_sketch(self.sketch)
         except Exception as e:
-            _logger.error(f"🛑 Failed to load lab map: {e}")
-            self.map_with_border = self.occ_map.copy()
-            self.map = self.map_with_border
+            # no silent fallback to some other map: a map with the wrong size is worse than none
+            _logger.error(f"🛑 Failed to load sketch '{self.sketch}': {e}")
+            raise
+        self.map = sm.free.astype(int)
+        self.map_with_border = self.map.copy()
+        self.occ_map = self.map.copy()
+        self.map_resolution = sm.resolution
+        self.map_resolution_desired = sm.resolution      # the px <-> m transforms below use the real scale
+        self.map_shift = sm.shift                        # map centre in the 'map' frame (m)
+        w_m, h_m = sm.size_m
+        _logger.info(f"✅ Sketch '{self.sketch}' from {sm.source}: {self.map.shape[1]} x {self.map.shape[0]} "
+                     f"cells @ {sm.resolution} m = {w_m:.2f} x {h_m:.2f} m")
 
         self.map_x_min_meters, self.map_y_min_meters = self.transform_map_px_to_m(self.map_with_border.shape[1] - 1, 0)
         self.map_x_max_meters, self.map_y_max_meters = self.transform_map_px_to_m(0, self.map_with_border.shape[0] - 1)
@@ -198,8 +173,8 @@ class MapFrameManager(CoarseMapProcessor):
         col = int(clamp(col, 0, self.map_with_border.shape[1] - 1))
         row_offset = row - self.map_with_border.shape[0] // 2
         col_offset = col - self.map_with_border.shape[1] // 2
-        x = self.map_resolution_desired * col_offset
-        y = self.map_resolution_desired * -row_offset
+        x = self.map_resolution_desired * col_offset + self.map_shift[0]
+        y = self.map_resolution_desired * -row_offset + self.map_shift[1]
         return x, y
 
     def transform_pose_m_to_px(self, pose_m: PoseMeters) -> PosePixels:
@@ -208,8 +183,8 @@ class MapFrameManager(CoarseMapProcessor):
         return PosePixels(r, c, pose_m.yaw)
 
     def transform_map_m_to_px(self, x: float, y: float):
-        col_offset = x / self.map_resolution_desired
-        row_offset = -y / self.map_resolution_desired
+        col_offset = (x - self.map_shift[0]) / self.map_resolution_desired
+        row_offset = -(y - self.map_shift[1]) / self.map_resolution_desired
         row = int(row_offset + self.map_with_border.shape[0] // 2)
         col = int(col_offset + self.map_with_border.shape[1] // 2)
         row = int(clamp(row, 0, self.map_with_border.shape[0] - 1))

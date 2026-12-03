@@ -116,6 +116,8 @@ class FusionObstacleNode(Node):
             raise FileNotFoundError("Fusion checkpoint not found; pass model_path:=/path/to/best.pt")
         self.model = FusionPredictor(path, str(g("device")) or None)
         self.extent = self.model.extent
+        # VineBot models (real data) need their own LiDAR filter and depth grid; other models keep the usual inputs
+        self.vinebot = self.model.cfg.get("data") == "vinebot"
         self.rig = load_rig(str(g("rig")))
         self.inputs = FusionInputs(self.rig, self.extent)
         # 1 / 0 / -1 models: cells no sensor can see are published as -1 and left out of the obstacle map
@@ -257,9 +259,17 @@ class FusionObstacleNode(Node):
                                            f"yaw {lid.get('yaw_deg', 0.0)} deg)")
                     self.warned_frame = True
             pts = drop_self_hits(pts, self.rig)        # returns from the robot's own masts / mounts
+            if self.vinebot:
+                from vinebot_loader import drop_robot_parts
+                pts = drop_robot_parts(pts, self.rig)
             lidar_grid = self.inputs.lidar_grid(pts)
         if self.use["depth"] and self.depth is not None and same(self.depth[0]):
-            depth_grid = self.inputs.depth_grid(decode_depth(self.depth[1]))
+            if self.vinebot:
+                from vinebot_loader import vinebot_depth_grid
+                ref_ns = self.cloud[0] if lidar_grid is not None else ns
+                depth_grid = vinebot_depth_grid(decode_depth(self.depth[1]), self.depth[0], ref_ns, self.poses, self.rig)
+            else:
+                depth_grid = self.inputs.depth_grid(decode_depth(self.depth[1]))
 
         t = time.monotonic()
         free, seen = self.model.predict_full(rgb, lidar_grid, depth_grid)

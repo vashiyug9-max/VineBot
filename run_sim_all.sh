@@ -1,0 +1,55 @@
+#!/bin/bash
+# Start the whole simulation pipeline (stationary global localization + navigation) in one terminal window,
+# one tab per process, in the right order. Every tab also writes its output to logs/sim_run/<name>.log.
+#
+#   ./run_sim_all.sh                 # with the simulated compass
+#   ./run_sim_all.sh nocompass       # LiDAR only (symmetric spots -> AMBIGUOUS, pick a candidate)
+#   START="2.0 -3.5 1.57" ./run_sim_all.sh   # robot spawn x y yaw (only the SIMULATOR knows it, not the robot)
+#   MODEL=~/robo_project_ws_merged/runs/vinebot_v3/vinebot_v3.pt ./run_sim_all.sh   # another ML checkpoint
+#                                    # (its folder is put on PYTHONPATH, e.g. for the VineBot V3 loader)
+#
+# Stop everything: close the window, or ./run_sim_all.sh stop
+WS="$(cd "$(dirname "$0")" && pwd)"
+PY=/home/yug/miniconda3/envs/habitat/bin/python
+LOG="$WS/logs/sim_run"
+SKETCH=imr_lab8_calibrated
+read -r SX SY SYAW <<< "${START:--4.1 4.9 0.0}"
+
+if [ "$1" == "stop" ]; then
+  for p in $(ps aux | grep -E "[h]abitat_bridge|[w]heel_odom_sim|[c]ompass_sim|[r]unner_node|[f]usion_obstacle_node|[s]ketch_pf_node|[s]tationary_localizer|[m]otion_planner|[m]otion_confirm|[r]obot_state_publisher|[j]oint_state_publisher|[r]viz2" | awk '{print $2}'); do kill "$p"; done
+  echo "stopped"; exit 0
+fi
+
+mkdir -p "$LOG"
+SETUP="cd $WS && source /opt/ros/humble/setup.bash && source install/setup.bash && export PYTHONUNBUFFERED=1"
+COMPASS="-p compass_topic:=/compass"
+[ "$1" == "nocompass" ] && COMPASS=""
+
+tab() {   # title, command: one gnome-terminal call per tab (the first opens the window)
+  local first="--tab"; [ -z "$OPENED" ] && first="--window --title=VineBot-sim" && OPENED=1
+  gnome-terminal $first --title="$1" -- bash -c "$SETUP; echo '== $1'; $2 2>&1 | tee $LOG/$1.log; echo; echo '[$1 ended - Enter to close]'; read"
+  sleep 0.5
+}
+
+# started from VS Code (snap): drop the snap's library paths, or gnome-terminal / RViz crash
+unset GTK_PATH GTK_EXE_PREFIX GDK_PIXBUF_MODULE_FILE GDK_PIXBUF_MODULEDIR LOCPATH GIO_MODULE_DIR \
+      GTK_IM_MODULE_FILE GSETTINGS_SCHEMA_DIR GIO_LAUNCHED_DESKTOP_FILE
+[ -n "$XDG_DATA_DIRS_VSCODE_SNAP_ORIG" ] && export XDG_DATA_DIRS="$XDG_DATA_DIRS_VSCODE_SNAP_ORIG"
+[ -n "$XDG_CONFIG_DIRS_VSCODE_SNAP_ORIG" ] && export XDG_CONFIG_DIRS="$XDG_CONFIG_DIRS_VSCODE_SNAP_ORIG"
+tab 1_habitat "$PY -m robo_project.sim.habitat_bridge --ros-args -p start_x:=$SX -p start_y:=$SY -p start_yaw:=$SYAW -r /cmd_vel:=/cmd_vel_confirmed"
+tab 2_wheel_odom "sleep 8; $PY src/robo_project/sim/tools/wheel_odom_sim.py"
+tab 3_compass "sleep 8; $PY src/robo_project/sim/tools/compass_sim.py"
+tab 4_robot_model "sleep 8; ros2 launch vinebot_description robot_launch.py"
+tab 5_runner_map "sleep 10; $PY -m robo_project.ros.runner_node --ros-args -p sketch_map:=$SKETCH -r /odom:=/localization/odom"
+ML_ARGS=""; ML_ENV=""
+if [ -n "$MODEL" ]; then
+  ML_ARGS="-p model_path:=$MODEL"; ML_ENV="export PYTHONPATH=\$PYTHONPATH:$(dirname "$MODEL"); "
+fi
+# lidar_map:=false - raw LiDAR only for the start (tab 8); navigation uses only the ML predictions
+tab 6_ml_fusion "sleep 10; $ML_ENV$PY -m robo_project.ml.fusion.fusion_obstacle_node --ros-args -r /odom:=/localization/odom -p lidar_map:=false $ML_ARGS"
+tab 7_particle_filter "sleep 12; $PY -m robo_project.localization.sketch_pf_node --ros-args -p odom_topic:=/wheel_odom -p global_init:=true"
+tab 8_global_localizer "sleep 12; $PY -m robo_project.localization.stationary_localizer_node --ros-args -p odom_topic:=/wheel_odom $COMPASS"
+tab 9_planner "sleep 14; $PY -m robo_project.planning.motion_planner --ros-args -r /odom:=/localization/odom"
+tab 10_motion_confirm "sleep 14; ros2 run vinebot_bringup motion_confirm"
+tab 11_rviz "sleep 14; rviz2 -d src/vinebot_description/config/display_localization.rviz"
+echo "started: logs in $LOG"

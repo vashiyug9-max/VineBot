@@ -1,0 +1,42 @@
+[WARN] [1795903379.525159618] [fusion_obstacle_node]: This checkpoint does not record its sensor rig (old model): it was trained with all sensors at 1.0 m - check it matches config/vinebot_rig.yaml.
+[INFO] [1795903379.558864463] [fusion_obstacle_node]: Fusion model /home/yug/m2dgr_extracted/m2dgr_models/m2dgr_unet_room01.pt on cpu, local grid 3.0 m, sensors ['cams', 'lidar', 'depth']. Waiting for /map ...
+[INFO] [1795903379.985410657] [fusion_obstacle_node]: Obstacle map 768x1024 @ 0.019999999552965164 m aligned with /map. Publishing /fusion/obstacle_map
+[INFO] [1795903386.559786048] [fusion_obstacle_node]: 57 predictions (0 with a sensor missing), 64 ms each, 6457 obstacle cells in the map
+[INFO] [1795903416.565601856] [fusion_obstacle_node]: 321 predictions (0 with a sensor missing), 57 ms each, 20710 obstacle cells in the map
+[INFO] [1795903447.559765693] [fusion_obstacle_node]: 594 predictions (0 with a sensor missing), 56 ms each, 19690 obstacle cells in the map
+[INFO] [1795903477.626985326] [fusion_obstacle_node]: 859 predictions (0 with a sensor missing), 56 ms each, 12288 obstacle cells in the map
+[INFO] [1795903508.559872348] [fusion_obstacle_node]: 1131 predictions (0 with a sensor missing), 56 ms each, 21419 obstacle cells in the map
+[INFO] [1795903538.602502558] [fusion_obstacle_node]: 1394 predictions (0 with a sensor missing), 56 ms each, 32360 obstacle cells in the map
+[INFO] [1795903569.566214419] [fusion_obstacle_node]: 1665 predictions (0 with a sensor missing), 56 ms each, 35726 obstacle cells in the map
+[INFO] [1795903600.560136671] [fusion_obstacle_node]: 1936 predictions (0 with a sensor missing), 56 ms each, 23226 obstacle cells in the map
+[INFO] [1795903631.582269801] [fusion_obstacle_node]: 2210 predictions (0 with a sensor missing), 56 ms each, 23158 obstacle cells in the map
+[INFO] [1795903662.559746399] [fusion_obstacle_node]: 2484 predictions (0 with a sensor missing), 56 ms each, 17312 obstacle cells in the map
+[INFO] [1795903693.646734701] [fusion_obstacle_node]: 2756 predictions (0 with a sensor missing), 56 ms each, 10487 obstacle cells in the map
+[INFO] [1795903724.563257327] [fusion_obstacle_node]: 3029 predictions (0 with a sensor missing), 56 ms each, 18100 obstacle cells in the map
+Traceback (most recent call last):
+  File "/home/yug/robo_project_ws_merged/install/robo_project/lib/robo_project/fusion_obstacle_node", line 33, in <module>
+    sys.exit(load_entry_point('robo-project==0.1.0', 'console_scripts', 'fusion_obstacle_node')())
+  File "/home/yug/robo_project_ws_merged/install/robo_project/lib/python3.10/site-packages/robo_project/ml/fusion/fusion_obstacle_node.py", line 444, in main
+    rclpy.spin(node)
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/__init__.py", line 229, in spin
+    executor.spin_once()
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 812, in spin_once
+    self._spin_once_impl(timeout_sec)
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 809, in _spin_once_impl
+    raise handler.exception()
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/task.py", line 309, in _execute_coroutine_step
+    result = coro.send(None)
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 488, in handler
+    await call_coroutine(entity, arg)
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 396, in _execute_timer
+    await await_or_execute(tmr.callback)
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 110, in await_or_execute
+    return callback(*args)
+  File "/home/yug/robo_project_ws_merged/install/robo_project/lib/python3.10/site-packages/robo_project/ml/fusion/fusion_obstacle_node.py", line 272, in tick
+    self.publish_local(free, self.rgb["front"][1].header.stamp, seen)
+  File "/home/yug/robo_project_ws_merged/install/robo_project/lib/python3.10/site-packages/robo_project/ml/fusion/fusion_obstacle_node.py", line 400, in publish_local
+    self.grid_pub.publish(msg)
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/publisher.py", line 70, in publish
+    self.__publisher.publish(msg)
+rclpy._rclpy_pybind11.RCLError: Failed to publish: publisher's context is invalid, at ./src/rcl/publisher.c:389
+[ros2run]: Process exited with failure 1

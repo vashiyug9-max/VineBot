@@ -1,0 +1,44 @@
+=== A: 6 goals  (bridge args: none, localization)
+  goal 0 (  0.00,  0.00): REACHED    43.7 s  dist 0.09 m
+  goal 1 (  4.38, -3.89): REACHED    35.7 s  dist 0.11 m  (parked 0.47 m from the clicked goal: too close to a wall)
+  goal 2 (  5.00,  0.72): REACHED    56.4 s  dist 0.10 m  (parked 0.82 m from the clicked goal: too close to a wall)
+  goal 3 ( -3.74,  5.32): REACHED    70.5 s  dist 0.09 m  (parked 0.17 m from the clicked goal: too close to a wall)
+  goal 4 ( -3.33, -4.04): REACHED    80.5 s  dist 0.09 m  (parked 0.30 m from the clicked goal: too close to a wall)
+  goal 5 ( -3.84,  5.59): REACHED    78.3 s  dist 0.09 m  (parked 0.25 m from the clicked goal: too close to a wall)
+  runner stalls: 0  NO PATH: 0  stuck: 0  sim contacts: 0  goal shifted: 11
+  model: /home/yug/robo_project_ws_merged/runs/fusion_mid360_e3.0/best.pt
+  shifted: Goal (4.38,-3.90) is only 0.54 m from an obstacle - the 1.15 x 0.60 m robot needs 0.80 m to park and turn there. Driving to (4.40,-3.52) instead (0.38 m away, 0.64 m of room).
+  shifted: Goal (5.00,0.72) is only 0.32 m from an obstacle - the 1.15 x 0.60 m robot needs 0.80 m to park and turn there. Driving to (4.84,0.80) instead (0.18 m away, 0.48 m of room).
+  shifted: Goal (5.00,0.72) is only 0.32 m from an obstacle - the 1.15 x 0.60 m robot needs 0.80 m to park and turn there. Driving to (4.90,0.84) instead (0.16 m away, 0.43 m of room).
+  shifted: Goal (4.78,0.92) is only 0.37 m from an obstacle - the 1.15 x 0.60 m robot needs 0.80 m to park and turn there. Driving to (4.44,1.26) instead (0.48 m away, 0.58 m of room).
+  shifted: Goal (-3.74,5.32) is only 0.73 m from an obstacle - the 1.15 x 0.60 m robot needs 0.80 m to park and turn there. Driving to (-3.82,5.32) instead (0.08 m away, 0.81 m of room).
+  shifted: Goal (-3.74,5.32) is only 0.66 m from an obstacle - the 1.15 x 0.60 m robot needs 0.80 m to park and turn there. Driving to (-3.88,5.32) instead (0.14 m away, 0.80 m of room).
+  shifted: Goal (-3.74,5.32) is only 0.57 m from an obstacle - the 1.15 x 0.60 m robot needs 0.80 m to park and turn there. Driving to (-3.92,4.90) instead (0.46 m away, 0.80 m of room).
+  shifted: Goal (-3.74,5.32) is only 0.52 m from an obstacle - the 1.15 x 0.60 m robot needs 0.80 m to park and turn there. Driving to (-3.98,5.34) instead (0.24 m away, 0.76 m of room).
+  shifted: Goal (-3.34,-4.04) is only 0.34 m from an obstacle - the 1.15 x 0.60 m robot needs 0.80 m to park and turn there. Driving to (-3.38,-3.58) instead (0.46 m away, 0.80 m of room).
+  shifted: Goal (-3.34,-4.04) is only 0.34 m from an obstacle - the 1.15 x 0.60 m robot needs 0.80 m to park and turn there. Driving to (-3.54,-3.78) instead (0.33 m away, 0.62 m of room).
+  shifted: Goal (-3.84,5.58) is only 0.64 m from an obstacle - the 1.15 x 0.60 m robot needs 0.80 m to park and turn there. Driving to (-3.84,5.40) instead (0.18 m away, 0.82 m of room).
+=== B: former freeze spot (-4.29,2.12) -> goal (-3.84,-0.78)
+  robot at (-3.84,-0.73) after 18 s, 0.05 m from the clicked goal, drove 3.5 m
+  runner stalls: 0  NO PATH: 0  stuck: 0  sim contacts: 0  goal shifted: 3
+  model: /home/yug/robo_project_ws_merged/runs/fusion_mid360_e3.0/best.pt
+=== analysis (A)
+1. SIM CONTACT (Habitat clipped the motion: driven < 50% of commanded over 0.5 s)
+   events: 0
+
+2. BODY OVERLAP (1.15 x 0.60 m footprint inside scene obstacles by > 2 cm)
+   events: 0, time overlapping: 0.0% of the run, max depth 0.0 cm
+   min body clearance when not overlapping: 7.2 cm
+
+wrote /home/yug/robo_project_ws_merged/results/ours_nolidarmap_loc_imu/analysis/collision_report.txt and /home/yug/robo_project_ws_merged/results/ours_nolidarmap_loc_imu/analysis/collision_map.png
+                           cell3    IoU*  IoU obst  missed obst.  false alarm
+FusionOccNet (all)         98.9%   92.7%     92.7%         4.53%        0.74%
+LiDAR only (no ML)         92.6%   69.5%     69.5%        26.84%        0.82%
+=== driving smoothness (A): stops on the way
+goal  time   dist  speed   stops(turn/halt)  paused
+ALL    295s  55.5m  0.19m/s     2 (1/1)           2%
+bag /home/yug/robo_project_ws_merged/results/ours_nolidarmap_loc_imu/bag: 15162 poses over 368 s, robot drove 63.3 m
+LOCALIZATION   position error (m): mean 0.607  median 0.580  p95 1.034  max 1.070
+               heading error (deg): mean 4.513  median 3.942  p95 10.537  max 14.338
+WHEEL ODOMETRY only (no localization), position error (m): mean 0.455  median 0.379  p95 0.987  max 1.167
+all stopped

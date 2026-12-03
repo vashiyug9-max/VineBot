@@ -1,0 +1,82 @@
+[INFO] [1795903778.700851210] [motion_planner]: motion_planner started. Waiting for /map and /odom...
+[INFO] [1795903778.701187832] [motion_planner]: Goal: x=0.0m, y=0.0m
+[INFO] [1795903781.586541548] [motion_planner]: Map received: 768x1024 res=0.019999999552965164m origin=(-7.68,-10.24)
+[INFO] [1795903781.669869997] [motion_planner]: New goal from RViz: x=-3.84m, y=-0.78m. Re-planning.
+[INFO] [1795903781.675969468] [motion_planner]: Start: world=(-4.29,2.12) -> pixel=(618,169) value=100
+[INFO] [1795903781.676486693] [motion_planner]: Goal:  world=(-3.84,-0.78) -> pixel=(473,192) value=0
+[WARN] [1795903781.738261732] [motion_planner]: Goal (-3.84,-0.78) is only 0.48 m from an obstacle - the 1.15 x 0.60 m robot needs 0.80 m to park and turn there. Driving to (-3.74,-0.58) instead (0.22 m away, 0.60 m of room).
+[WARN] [1795903782.046051896] [motion_planner]: Path crosses 2.56 m of drawn wall the ML model has not seen yet (the drawing can be off). The model will show on the way whether it is real; the planner re-plans if so.
+[INFO] [1795903782.078153354] [motion_planner]: Path found: 142 cells, smoothed to 54 waypoints in 376 ms (6335 ML obstacle cells on the map)
+[INFO] [1795903782.079589192] [motion_planner]: Path published on /planned_path with 54 waypoints.
+[INFO] [1795903782.080512214] [motion_planner]: New goal from RViz: x=-3.84m, y=-0.78m. Re-planning.
+[INFO] [1795903782.092585264] [motion_planner]: New goal from RViz: x=-3.84m, y=-0.78m. Re-planning.
+[INFO] [1795903782.277301904] [motion_planner]: Start: world=(-4.30,2.13) -> pixel=(618,169) value=100
+[INFO] [1795903782.277934173] [motion_planner]: Goal:  world=(-3.84,-0.78) -> pixel=(473,192) value=0
+[WARN] [1795903782.339771023] [motion_planner]: Path crosses 2.52 m of drawn wall the ML model has not seen yet (the drawing can be off). The model will show on the way whether it is real; the planner re-plans if so.
+[INFO] [1795903782.366881245] [motion_planner]: Path found: 142 cells, smoothed to 53 waypoints in 68 ms (6324 ML obstacle cells on the map)
+[INFO] [1795903782.368273576] [motion_planner]: Path published on /planned_path with 53 waypoints.
+[WARN] [1795903784.625436337] [motion_planner]: ML model: obstacle on the path at (-3.94,0.12). Re-planning.
+[INFO] [1795903784.676000102] [motion_planner]: Start: world=(-4.27,2.09) -> pixel=(616,170) value=100
+[INFO] [1795903784.676396951] [motion_planner]: Goal:  world=(-3.84,-0.78) -> pixel=(473,192) value=0
+[WARN] [1795903784.749333912] [motion_planner]: Path crosses 2.30 m of drawn wall the ML model has not seen yet (the drawing can be off). The model will show on the way whether it is real; the planner re-plans if so.
+[INFO] [1795903784.775802209] [motion_planner]: Path found: 139 cells, smoothed to 48 waypoints in 77 ms (12116 ML obstacle cells on the map)
+[INFO] [1795903784.777140436] [motion_planner]: Path published on /planned_path with 48 waypoints.
+[WARN] [1795903785.300097415] [motion_planner]: ML model: obstacle on the path at (-4.12,0.20). Re-planning.
+[INFO] [1795903785.476881597] [motion_planner]: Start: world=(-4.30,1.94) -> pixel=(608,169) value=100
+[INFO] [1795903785.477421283] [motion_planner]: Goal:  world=(-3.84,-0.78) -> pixel=(473,192) value=0
+[WARN] [1795903785.544237261] [motion_planner]: Path crosses 2.26 m of drawn wall the ML model has not seen yet (the drawing can be off). The model will show on the way whether it is real; the planner re-plans if so.
+[INFO] [1795903785.576085032] [motion_planner]: Path found: 126 cells, smoothed to 43 waypoints in 76 ms (12279 ML obstacle cells on the map)
+[INFO] [1795903785.578014017] [motion_planner]: Path published on /planned_path with 43 waypoints.
+[WARN] [1795903786.106111819] [motion_planner]: ML model: obstacle on the path at (-4.08,-0.00). Re-planning.
+[INFO] [1795903786.276224345] [motion_planner]: Start: world=(-4.33,1.78) -> pixel=(601,167) value=100
+[INFO] [1795903786.276776304] [motion_planner]: Goal:  world=(-3.84,-0.78) -> pixel=(473,192) value=0
+[WARN] [1795903786.352568161] [motion_planner]: Path crosses 1.94 m of drawn wall the ML model has not seen yet (the drawing can be off). The model will show on the way whether it is real; the planner re-plans if so.
+[INFO] [1795903786.377991693] [motion_planner]: Path found: 119 cells, smoothed to 44 waypoints in 78 ms (12630 ML obstacle cells on the map)
+[INFO] [1795903786.379330863] [motion_planner]: Path published on /planned_path with 44 waypoints.
+[WARN] [1795903786.924621479] [motion_planner]: ML model: obstacle on the path at (-4.04,-0.16). Re-planning.
+[INFO] [1795903787.075906857] [motion_planner]: Start: world=(-4.35,1.62) -> pixel=(593,166) value=100
+[INFO] [1795903787.076390973] [motion_planner]: Goal:  world=(-3.84,-0.78) -> pixel=(473,192) value=0
+[WARN] [1795903787.143187232] [motion_planner]: Goal (-3.84,-0.78) is only 0.48 m from an obstacle - the 1.15 x 0.60 m robot needs 0.80 m to park and turn there. Driving to (-3.74,-0.66) instead (0.16 m away, 0.58 m of room).
+[WARN] [1795903787.165343742] [motion_planner]: Path crosses 2.26 m of drawn wall the ML model has not seen yet (the drawing can be off). The model will show on the way whether it is real; the planner re-plans if so.
+[INFO] [1795903787.190812358] [motion_planner]: Path found: 115 cells, smoothed to 41 waypoints in 98 ms (13424 ML obstacle cells on the map)
+[INFO] [1795903787.192503349] [motion_planner]: Path published on /planned_path with 41 waypoints.
+[WARN] [1795903788.536746114] [motion_planner]: ML model: obstacle on the path at (-3.96,-0.32). Re-planning.
+[INFO] [1795903788.679628011] [motion_planner]: Start: world=(-4.33,1.31) -> pixel=(577,167) value=100
+[INFO] [1795903788.680002295] [motion_planner]: Goal:  world=(-3.84,-0.78) -> pixel=(473,192) value=0
+[WARN] [1795903788.754153485] [motion_planner]: Path crosses 1.14 m of drawn wall the ML model has not seen yet (the drawing can be off). The model will show on the way whether it is real; the planner re-plans if so.
+[INFO] [1795903788.779768390] [motion_planner]: Path found: 99 cells, smoothed to 36 waypoints in 82 ms (15199 ML obstacle cells on the map)
+[INFO] [1795903788.780815138] [motion_planner]: Path published on /planned_path with 36 waypoints.
+[WARN] [1795903789.299347033] [motion_planner]: ML model: obstacle on the path at (-3.96,-0.30). Re-planning.
+[INFO] [1795903789.476029172] [motion_planner]: Start: world=(-4.30,1.14) -> pixel=(569,169) value=100
+[INFO] [1795903789.476441718] [motion_planner]: Goal:  world=(-3.84,-0.78) -> pixel=(473,192) value=0
+[WARN] [1795903789.527554909] [motion_planner]: Goal (-3.84,-0.78) is only 0.48 m from an obstacle - the 1.15 x 0.60 m robot needs 0.80 m to park and turn there. Driving to (-3.78,-0.78) instead (0.06 m away, 0.53 m of room).
+[WARN] [1795903789.534554021] [motion_planner]: Path crosses 1.16 m of drawn wall the ML model has not seen yet (the drawing can be off). The model will show on the way whether it is real; the planner re-plans if so.
+[INFO] [1795903789.562288388] [motion_planner]: Path found: 97 cells, smoothed to 37 waypoints in 65 ms (16001 ML obstacle cells on the map)
+[INFO] [1795903789.563979155] [motion_planner]: Path published on /planned_path with 37 waypoints.
+[WARN] [1795903790.457655738] [motion_planner]: ML model: obstacle on the path at (-3.84,-0.66). Re-planning.
+[INFO] [1795903790.475713232] [motion_planner]: Start: world=(-4.25,0.94) -> pixel=(558,171) value=100
+[INFO] [1795903790.475992275] [motion_planner]: Goal:  world=(-3.84,-0.78) -> pixel=(473,192) value=0
+[WARN] [1795903790.531530736] [motion_planner]: Goal (-3.84,-0.78) is only 0.44 m from an obstacle - the 1.15 x 0.60 m robot needs 0.80 m to park and turn there. Driving to (-3.84,-0.84) instead (0.06 m away, 0.48 m of room).
+[WARN] [1795903790.542144085] [motion_planner]: Path crosses 1.10 m of drawn wall the ML model has not seen yet (the drawing can be off). The model will show on the way whether it is real; the planner re-plans if so.
+[INFO] [1795903790.572655845] [motion_planner]: Path found: 89 cells, smoothed to 30 waypoints in 85 ms (17099 ML obstacle cells on the map)
+[INFO] [1795903790.573744552] [motion_planner]: Path published on /planned_path with 30 waypoints.
+Traceback (most recent call last):
+  File "/home/yug/miniconda3/envs/habitat/lib/python3.10/runpy.py", line 196, in _run_module_as_main
+    return _run_code(code, main_globals, None,
+  File "/home/yug/miniconda3/envs/habitat/lib/python3.10/runpy.py", line 86, in _run_code
+    exec(code, run_globals)
+  File "/home/yug/robo_project_ws_merged/install/robo_project/lib/python3.10/site-packages/robo_project/planning/motion_planner.py", line 605, in <module>
+    main()
+  File "/home/yug/robo_project_ws_merged/install/robo_project/lib/python3.10/site-packages/robo_project/planning/motion_planner.py", line 595, in main
+    rclpy.spin(node)
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/__init__.py", line 229, in spin
+    executor.spin_once()
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 812, in spin_once
+    self._spin_once_impl(timeout_sec)
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 801, in _spin_once_impl
+    handler, entity, node = self.wait_for_ready_callbacks(timeout_sec=timeout_sec)
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 784, in wait_for_ready_callbacks
+    return next(self._cb_iter)
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 685, in _wait_for_ready_callbacks
+    raise ExternalShutdownException()
+rclpy.executors.ExternalShutdownException

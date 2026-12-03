@@ -1,0 +1,67 @@
+[INFO] [1795903850.729773633] [sketch_pf]: Sketch PF: 600 particles, odometry /wheel_odom, start (-4.10, 4.90, 0 deg). Waiting for /map ...
+[INFO] [1795903850.730828757] [sketch_pf]: PF started at (-4.10, 4.90, 0 deg)
+[WARN] [1795903851.708422895] [sketch_pf]: New publisher discovered on topic '/map', offering incompatible QoS. No messages will be received from it. Last incompatible policy: DURABILITY
+[INFO] [1795903867.839411037] [sketch_pf]: Map 768x1024 @ 0.019999999552965164 m, origin (-7.68, -10.24); sketch blurred with sigma 0.4 m
+[INFO] [1795903881.657565326] [sketch_pf]: PF update 20: (-3.38, 4.38, -41 deg), spread 0.20 m, Neff 427
+[INFO] [1795903886.072271213] [sketch_pf]: PF update 40: (-3.39, 4.10, 34 deg), spread 0.06 m, Neff 292
+[INFO] [1795903891.354056892] [sketch_pf]: PF update 60: (-3.33, 4.69, 80 deg), spread 0.05 m, Neff 483
+[INFO] [1795903895.770118910] [sketch_pf]: PF update 80: (-3.27, 4.67, -23 deg), spread 0.05 m, Neff 322
+[INFO] [1795903900.168945964] [sketch_pf]: PF update 100: (-3.27, 4.55, -123 deg), spread 0.06 m, Neff 548
+[INFO] [1795903905.674435574] [sketch_pf]: PF update 120: (-3.61, 4.03, 174 deg), spread 0.07 m, Neff 404
+[INFO] [1795903910.047476670] [sketch_pf]: PF update 140: (-3.54, 4.05, 75 deg), spread 0.08 m, Neff 565
+[INFO] [1795903916.477668383] [sketch_pf]: PF update 160: (-2.74, 5.08, 47 deg), spread 0.08 m, Neff 536
+[INFO] [1795903922.209680073] [sketch_pf]: PF update 180: (-2.63, 5.15, 107 deg), spread 0.08 m, Neff 495
+[INFO] [1795903926.686323979] [sketch_pf]: PF update 200: (-2.86, 5.12, -176 deg), spread 0.07 m, Neff 596
+[INFO] [1795903931.008192092] [sketch_pf]: PF update 220: (-2.86, 5.12, 83 deg), spread 0.07 m, Neff 451
+[INFO] [1795903935.671159576] [sketch_pf]: PF update 240: (-2.64, 5.09, -12 deg), spread 0.07 m, Neff 348
+[INFO] [1795903942.291662866] [sketch_pf]: PF update 260: (-1.30, 4.76, -23 deg), spread 0.08 m, Neff 394
+[INFO] [1795903948.869903127] [sketch_pf]: PF update 280: (-0.23, 3.90, -47 deg), spread 0.10 m, Neff 575
+[INFO] [1795903955.538736342] [sketch_pf]: PF update 300: (0.49, 2.80, -70 deg), spread 0.11 m, Neff 347
+[INFO] [1795903962.056809783] [sketch_pf]: PF update 320: (0.73, 1.57, -93 deg), spread 0.09 m, Neff 547
+[INFO] [1795903968.713463108] [sketch_pf]: PF update 340: (0.49, 0.25, -101 deg), spread 0.10 m, Neff 597
+[INFO] [1795903976.470802845] [sketch_pf]: PF update 360: (0.27, -1.00, -83 deg), spread 0.11 m, Neff 541
+[INFO] [1795903982.748283812] [sketch_pf]: PF update 380: (0.42, -2.23, -70 deg), spread 0.12 m, Neff 510
+[INFO] [1795903988.436672485] [sketch_pf]: PF update 400: (0.72, -3.10, -35 deg), spread 0.14 m, Neff 579
+[INFO] [1795903993.690948280] [sketch_pf]: PF update 420: (1.04, -3.49, -11 deg), spread 0.15 m, Neff 418
+[INFO] [1795903999.190341811] [sketch_pf]: PF update 440: (1.97, -3.73, -9 deg), spread 0.21 m, Neff 229
+[INFO] [1795904005.579735440] [sketch_pf]: PF update 460: (3.35, -3.48, 9 deg), spread 0.06 m, Neff 426
+[INFO] [1795904012.768799694] [sketch_pf]: PF update 480: (4.35, -3.14, -23 deg), spread 0.05 m, Neff 546
+[INFO] [1795904017.187298999] [sketch_pf]: PF update 500: (4.27, -3.05, -126 deg), spread 0.04 m, Neff 554
+[INFO] [1795904023.368758709] [sketch_pf]: PF update 520: (3.22, -3.58, -159 deg), spread 0.05 m, Neff 263
+[INFO] [1795904029.788314563] [sketch_pf]: PF update 540: (1.92, -3.82, -170 deg), spread 0.06 m, Neff 341
+[INFO] [1795904035.273056780] [sketch_pf]: PF update 560: (1.04, -3.74, 148 deg), spread 0.07 m, Neff 566
+[INFO] [1795904040.531804129] [sketch_pf]: PF update 580: (0.16, -3.42, 165 deg), spread 0.08 m, Neff 413
+[INFO] [1795904045.662027128] [sketch_pf]: PF update 600: (-0.25, -3.15, 120 deg), spread 0.10 m, Neff 367
+[INFO] [1795904050.790146822] [sketch_pf]: PF update 620: (-0.89, -2.51, 140 deg), spread 0.15 m, Neff 424
+[INFO] [1795904055.828526811] [sketch_pf]: PF update 640: (-1.29, -2.53, 94 deg), spread 0.12 m, Neff 308
+[INFO] [1795904060.672554633] [sketch_pf]: PF update 660: (-0.94, -2.56, 12 deg), spread 0.05 m, Neff 593
+[INFO] [1795904067.109377730] [sketch_pf]: PF update 680: (0.36, -2.21, 23 deg), spread 0.07 m, Neff 493
+[INFO] [1795904072.979186811] [sketch_pf]: PF update 700: (1.01, -1.69, 74 deg), spread 0.11 m, Neff 345
+[INFO] [1795904077.361008000] [sketch_pf]: PF update 720: (0.91, -1.65, 177 deg), spread 0.09 m, Neff 465
+[INFO] [1795904082.986669846] [sketch_pf]: PF update 740: (0.29, -2.32, -133 deg), spread 0.08 m, Neff 324
+[INFO] [1795904089.432382294] [sketch_pf]: PF update 760: (-0.65, -3.22, -156 deg), spread 0.11 m, Neff 567
+[INFO] [1795904095.844866282] [sketch_pf]: PF update 780: (-1.77, -3.65, -167 deg), spread 0.12 m, Neff 565
+[INFO] [1795904100.085999190] [sketch_pf]: PF update 800: (-1.79, -3.47, 92 deg), spread 0.09 m, Neff 557
+[INFO] [1795904106.012678695] [sketch_pf]: PF update 820: (-1.14, -2.74, 50 deg), spread 0.08 m, Neff 297
+[INFO] [1795904112.683060255] [sketch_pf]: PF update 840: (-0.05, -1.88, 48 deg), spread 0.11 m, Neff 467
+[INFO] [1795904119.091288522] [sketch_pf]: PF update 860: (0.70, -0.84, 58 deg), spread 0.13 m, Neff 302
+[INFO] [1795904124.622996576] [sketch_pf]: PF update 880: (0.85, 0.36, 48 deg), spread 0.15 m, Neff 595
+[INFO] [1795904130.047695779] [sketch_pf]: PF update 900: (1.46, 0.81, -2 deg), spread 0.10 m, Neff 592
+[INFO] [1795904135.377496692] [sketch_pf]: PF update 920: (2.23, 0.81, -14 deg), spread 0.06 m, Neff 524
+Traceback (most recent call last):
+  File "/home/yug/robo_project_ws_merged/install/robo_project/lib/robo_project/sketch_pf_node", line 33, in <module>
+    sys.exit(load_entry_point('robo-project==0.1.0', 'console_scripts', 'sketch_pf_node')())
+  File "/home/yug/robo_project_ws_merged/install/robo_project/lib/python3.10/site-packages/robo_project/localization/sketch_pf_node.py", line 472, in main
+    rclpy.spin(node)
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/__init__.py", line 229, in spin
+    executor.spin_once()
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 812, in spin_once
+    self._spin_once_impl(timeout_sec)
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 801, in _spin_once_impl
+    handler, entity, node = self.wait_for_ready_callbacks(timeout_sec=timeout_sec)
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 784, in wait_for_ready_callbacks
+    return next(self._cb_iter)
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 685, in _wait_for_ready_callbacks
+    raise ExternalShutdownException()
+rclpy.executors.ExternalShutdownException
+[ros2run]: Process exited with failure 1

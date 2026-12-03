@@ -1,0 +1,19 @@
+stdin is not a terminal device. Keyboard handling disabled.[INFO] [1795903380.579897966] [rosbag2_recorder]: Press SPACE for pausing/resuming
+[INFO] [1795903380.581403212] [rosbag2_storage]: Opened database '/home/yug/robo_project_ws_merged/results/m2dgr_unet_loc_imu/bag/bag_0.db3' for READ_WRITE.
+[INFO] [1795903380.582634692] [rosbag2_recorder]: Listening for topics...
+[INFO] [1795903380.582643890] [rosbag2_recorder]: Event publisher thread: Starting
+[INFO] [1795903380.586799646] [rosbag2_recorder]: Subscribed to topic '/wheel_odom'
+[INFO] [1795903380.587828481] [rosbag2_recorder]: Subscribed to topic '/tf'
+[INFO] [1795903380.588222740] [rosbag2_recorder]: Subscribed to topic '/odom'
+[INFO] [1795903380.589021911] [rosbag2_recorder]: Subscribed to topic '/livox/lidar'
+[INFO] [1795903380.589479848] [rosbag2_recorder]: Subscribed to topic '/fusion/obstacle_map'
+[INFO] [1795903380.589834841] [rosbag2_recorder]: Subscribed to topic '/fusion/local_grid'
+[INFO] [1795903380.589918702] [rosbag2_recorder]: Recording...
+[INFO] [1795903380.693508558] [rosbag2_recorder]: Subscribed to topic '/cmd_vel'
+[INFO] [1795903380.694272574] [rosbag2_recorder]: Subscribed to topic '/localization/odom'
+[INFO] [1795903380.694930926] [rosbag2_recorder]: Subscribed to topic '/map'
+[INFO] [1795903382.516054356] [rosbag2_recorder]: Subscribed to topic '/goal_pose'
+[INFO] [1795903383.020910624] [rosbag2_recorder]: Subscribed to topic '/planned_path'
+[INFO] [1795903748.870455999] [rosbag2_cpp]: Writing remaining messages from cache to the bag. It may take a while
+[INFO] [1795903748.873722265] [rosbag2_recorder]: Event publisher thread: Exiting
+[INFO] [1795903748.873960268] [rosbag2_recorder]: Recording stopped

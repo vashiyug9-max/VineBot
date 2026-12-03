@@ -179,6 +179,10 @@ def target_classes(label: np.ndarray) -> np.ndarray:
 
 def load_fusion_net(path: str):
     """Checkpoint -> (FusionOccNet with the right number of outputs, config)."""
+    if torch.load(path, map_location="cpu", weights_only=True)["config"].get("data") == "vinebot":
+        # trained on real VineBot recordings: its folder (runs/vinebot_v3) must be on PYTHONPATH (README there)
+        from vinebot_loader import load_vinebot_net
+        return load_vinebot_net(path)
     ckpt = torch.load(path, map_location="cpu", weights_only=False)
     cfg = ckpt["config"]
     net = FusionOccNet(pretrained=False, n_classes=int(cfg.get("n_classes", 1)))

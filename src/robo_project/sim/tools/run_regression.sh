@@ -58,7 +58,8 @@ start() {   # $1 = run name, $2 = start pose "x y yaw" (for the PF), rest = more
   fi
   (ros2 run robo_project runner_node $REMAP > $D/${nm}_runner.log 2>&1 &)
   timeout 60 bash -c "until grep -q 'MAP BROADCAST' $D/${nm}_runner.log 2>/dev/null; do sleep 1; done"
-  (ros2 run robo_project fusion_obstacle_node $REMAP $FUSION_LOC > $D/${nm}_fusion.log 2>&1 &)
+  # FUSION_EXTRA (environment): more ML node parameters, e.g. "-p model_path:=/x.pt -p lidar_map:=false"
+  (ros2 run robo_project fusion_obstacle_node ${REMAP:---ros-args} $FUSION_LOC $FUSION_EXTRA > $D/${nm}_fusion.log 2>&1 &)
   timeout 90 bash -c "until grep -q 'aligned with /map' $D/${nm}_fusion.log 2>/dev/null; do sleep 1; done"
 }
 counts() {

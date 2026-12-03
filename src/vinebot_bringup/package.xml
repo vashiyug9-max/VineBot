@@ -9,8 +9,8 @@
   <exec_depend>rclpy</exec_depend>
   <exec_depend>geometry_msgs</exec_depend>
   <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
   <exec_depend>roboteq</exec_depend>
-  <exec_depend>ps4_ros2</exec_depend>
   <exec_depend>vinebot_description</exec_depend>
   <exec_depend>joy</exec_depend>
   <exec_depend>twist_mux</exec_depend>

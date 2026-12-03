@@ -4,10 +4,13 @@ Sketch-map particle filter: tracks the robot pose on the hand-drawn map (/map) w
 ML local occupancy grid (/fusion/local_grid). Continuous heading, no global search jumps.
 
   ros2 run robo_project sketch_pf_node --ros-args -p odom_topic:=/wheel_odom -p global_init:=true
-  Start pose UNKNOWN (global_init:=true): particles are spread over all free space of the sketch with random
-  headings. Drive the robot (joystick) - after >= conv_dist m the cloud converges to one pose
-  ("LOCALIZED" in the log, /localization/status). Before that NO pose is published, so planner and path
-  follower wait. Then the filter tracks as below.
+  Start pose UNKNOWN (global_init:=true), global_mode:=stationary (default): the robot does NOT move - the
+  stationary_localizer node looks around once, matches the view against the whole sketch and publishes
+  /localization/global_pose; the filter starts there. Before that NO pose is published, so planner and path
+  follower wait.
+  global_mode:=drive (old): particles are spread over all free space of the sketch with random headings; drive
+  the robot (joystick) - after >= conv_dist m the cloud converges to one pose ("LOCALIZED" in the log,
+  /localization/status). Then the filter tracks as below.
   Start pose known: parameters init_x / init_y / init_yaw, or "2D Pose Estimate" in RViz = /initialpose
   (also overrides a running global search).
 
@@ -44,6 +47,9 @@ from nav_msgs.msg import OccupancyGrid, Odometry
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from std_msgs.msg import String
+from geometry_msgs.msg import TransformStamped
+from rclpy.time import Time
+from tf2_ros import Buffer, TransformBroadcaster, TransformListener
 
 
 def wrap(a):
@@ -111,11 +117,13 @@ class PFCore:
         rows, cols = np.nonzero(free)
         self.free_xy = np.column_stack([self.origin[0] + (cols + 0.5) * res, self.origin[1] + (rows + 0.5) * res])
 
-    def reset(self, pose):
+    def reset(self, pose, xy_std=None, yaw_std=None):
+        xy_std = self.init_xy_std if xy_std is None else xy_std
+        yaw_std = self.init_yaw_std if yaw_std is None else yaw_std
         self.parts = np.column_stack([
-            self.rng.normal(pose[0], self.init_xy_std, self.n),
-            self.rng.normal(pose[1], self.init_xy_std, self.n),
-            wrap(self.rng.normal(pose[2], self.init_yaw_std, self.n))])
+            self.rng.normal(pose[0], xy_std, self.n),
+            self.rng.normal(pose[1], xy_std, self.n),
+            wrap(self.rng.normal(pose[2], yaw_std, self.n))])
         self.w = np.full(self.n, 1.0 / self.n)
 
     def reset_global(self, n_global):
@@ -215,6 +223,10 @@ class SketchPF(Node):
         self.odom_topic = str(p("odom_topic", "/wheel_odom").value)
         self.init = (float(p("init_x", -4.10).value), float(p("init_y", 4.90).value), float(p("init_yaw", 0.0).value))
         self.global_init = bool(p("global_init", False).value)
+        self.global_mode = str(p("global_mode", "stationary").value)   # stationary | drive
+        if self.global_mode not in ("stationary", "drive"):
+            raise ValueError("global_mode must be 'stationary' or 'drive'")
+        self.pending_global = None                                   # global pose waiting for odometry
         self.n_global = int(p("global_particles", 20000).value)
         self.conv_xy = float(p("conv_xy", 0.35).value)              # m: cloud spread to accept the global result
         self.conv_yaw = math.radians(float(p("conv_yaw_deg", 12.0).value))
@@ -255,12 +267,26 @@ class SketchPF(Node):
         self.create_subscription(Odometry, self.odom_topic, self.on_odom, 50)
         self.create_subscription(OccupancyGrid, "/fusion/local_grid", self.on_grid, 5)
         self.create_subscription(PoseWithCovarianceStamped, "/initialpose", self.on_initialpose, 5)
+        self.create_subscription(PoseWithCovarianceStamped, "/localization/global_pose", self.on_global_pose, latched)
         self.odom_pub = self.create_publisher(Odometry, "/localization/odom", 20)
+        # map -> odom TF, so RViz (fixed frame map) draws the robot model where the filter says it stands. On the
+        # real robot odom -> base_footprint comes from the Roboteq (starts at 0,0 wherever it was switched on);
+        # without this transform RViz shows the raw odometry pose, not the pose on the sketch.
+        self.publish_tf = bool(p("publish_tf", True).value)
+        self.odom_frame = str(p("odom_frame", "odom").value)
+        self.base_frame = str(p("base_frame", "base_footprint").value)
+        if self.publish_tf:
+            self.tf_buf = Buffer()
+            self.tf_listener = TransformListener(self.tf_buf, self)
+            self.tf_pub = TransformBroadcaster(self)
+            self.tf_warned = False
         self.pose_pub = self.create_publisher(PoseWithCovarianceStamped, "/localization/pose", 5)
         self.parts_pub = self.create_publisher(PoseArray, "/localization/particles", 2)
         self.status_pub = self.create_publisher(String, "/localization/status", 2)
         self.create_timer(0.5, self.publish_particles)
-        start = ("UNKNOWN - global localization: drive the robot a few metres" if self.global_init else
+        start = (("UNKNOWN - waiting for the stationary localizer (/localization/global_pose), robot stays still"
+                  if self.global_mode == "stationary" else
+                  "UNKNOWN - global localization: drive the robot a few metres") if self.global_init else
                  f"({self.init[0]:.2f}, {self.init[1]:.2f}, {math.degrees(self.init[2]):.0f} deg)")
         self.get_logger().info(f"Sketch PF: {self.n} particles, odometry {self.odom_topic}, start {start}. "
                                f"Waiting for /map ...")
@@ -275,7 +301,11 @@ class SketchPF(Node):
         self.info = msg.info
         self.get_logger().info(f"Map {w}x{h} @ {msg.info.resolution} m, origin ({msg.info.origin.position.x:.2f}, "
                                f"{msg.info.origin.position.y:.2f}); sketch blurred with sigma {self.core.sigma_m} m")
-        if self.global_init and not self.started:
+        if self.global_init and not self.started and self.global_mode == "stationary":
+            text = "waiting for the stationary localizer (/localization/global_pose) - no pose published yet"
+            self.get_logger().info(text)
+            self.status_pub.publish(String(data=text))
+        elif self.global_init and not self.started:
             self.core.reset_global(self.n_global)
             self.searching, self.travelled, self.last_update_odom = True, 0.0, None
             self.get_logger().warn(f"Start pose unknown: {self.n_global} particles over the whole sketch "
@@ -287,8 +317,10 @@ class SketchPF(Node):
         t = msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9
         o = (msg.pose.pose.position.x, msg.pose.pose.position.y, yaw_of(msg.pose.pose.orientation))
         self.odom_buf.append((t, o))
-        if self.searching or (self.global_init and self.info is None and not self.started):
-            return                                   # global search: no pose until localized
+        if self.pending_global is not None and self.info is not None:
+            self.start_from_global(*self.pending_global)
+        if self.searching or (self.global_init and not self.started):
+            return                                   # start pose unknown: no pose until localized
         if not self.started:
             self.reset(self.init, o)
         est = compose(self.corr, o)
@@ -300,6 +332,30 @@ class SketchPF(Node):
         out.pose.pose.orientation.z, out.pose.pose.orientation.w = math.sin(est[2] / 2), math.cos(est[2] / 2)
         out.twist = msg.twist
         self.odom_pub.publish(out)
+        if self.publish_tf:
+            self.send_map_odom(est, msg.header.stamp)
+
+    def send_map_odom(self, est, stamp):
+        """map -> odom = (robot pose on the map) * inverse(odom -> base_footprint from TF). Uses the TF odometry,
+        not the filter's input odometry, so it is right even when the two differ (e.g. EKF vs Roboteq wheels)."""
+        try:
+            tf = self.tf_buf.lookup_transform(self.odom_frame, self.base_frame, Time())
+        except Exception as e:                       # noqa: BLE001 - no odometry TF yet
+            if not self.tf_warned:
+                self.get_logger().warn(f"no TF {self.odom_frame} -> {self.base_frame} yet ({e}); "
+                                       f"map -> odom not published until it appears")
+                self.tf_warned = True
+            return
+        tr = tf.transform
+        ob = (tr.translation.x, tr.translation.y, yaw_of(tr.rotation))
+        mo = compose(est, inverse(ob))
+        t = TransformStamped()
+        t.header.stamp = stamp
+        t.header.frame_id = "map"
+        t.child_frame_id = self.odom_frame
+        t.transform.translation.x, t.transform.translation.y = mo[0], mo[1]
+        t.transform.rotation.z, t.transform.rotation.w = math.sin(mo[2] / 2), math.cos(mo[2] / 2)
+        self.tf_pub.sendTransform(t)
 
     def odom_at(self, t):
         if not self.odom_buf:
@@ -317,6 +373,36 @@ class SketchPF(Node):
         self.last_update_odom = odom
         self.corr = compose(pose, inverse(odom))
         self.get_logger().info(f"PF started at ({pose[0]:.2f}, {pose[1]:.2f}, {math.degrees(pose[2]):.0f} deg)")
+
+    def on_global_pose(self, msg: PoseWithCovarianceStamped):
+        """Result of the stationary localizer: start (or restart) the filter there. The robot stood still while
+        it looked; any motion since the message's time is added from the odometry."""
+        t = msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9
+        q = msg.pose.pose
+        pose = (q.position.x, q.position.y, yaw_of(q.orientation))
+        c = msg.pose.covariance
+        stds = (math.sqrt(max(c[0], c[7], 0.01)), math.sqrt(max(c[35], math.radians(2) ** 2)))
+        self.pending_global = (pose, t, stds)
+        if self.odom_buf and self.info is not None:
+            self.start_from_global(pose, t, stds)
+
+    def start_from_global(self, pose, t, stds):
+        self.pending_global = None
+        latest = self.odom_buf[-1][1]
+        at = self.odom_at(t)
+        if at is not None:       # motion between the look and now (normally none)
+            pose = compose(pose, compose(inverse(at), latest))
+        if len(self.core.parts if self.core.parts is not None else []) != self.n:
+            self.core.parts = None
+        self.core.reset(pose, xy_std=stds[0], yaw_std=stds[1])
+        self.searching, self.started = False, True
+        self.last_update_odom = latest
+        self.corr = compose(pose, inverse(latest))
+        text = (f"LOCALIZED (stationary global localization) at ({pose[0]:.2f}, {pose[1]:.2f}, "
+                f"{math.degrees(pose[2]):.0f} deg), spread {stds[0]:.2f} m / {math.degrees(stds[1]):.0f} deg - "
+                f"pose published on /localization/odom")
+        self.get_logger().warn(text)
+        self.status_pub.publish(String(data=text))
 
     def on_initialpose(self, msg: PoseWithCovarianceStamped):
         if not self.odom_buf:

@@ -52,6 +52,7 @@ setup(
             'live_global_pose_node = robo_project.localization.live_global_pose_node:main',
             'localization_error_monitor_node = robo_project.localization.localization_error_monitor_node:main',
             'sketch_pf_node = robo_project.localization.sketch_pf_node:main',
+            'stationary_localizer = robo_project.localization.stationary_localizer_node:main',
 
             # One folder per team task: sim/, ml/, localization/, cmn/, planning/;
             # ros/ holds the glue nodes, common/ the shared helpers.

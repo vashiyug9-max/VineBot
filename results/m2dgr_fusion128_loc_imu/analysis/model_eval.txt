@@ -1,0 +1,13 @@
+bag: /home/yug/robo_project_ws_merged/results/m2dgr_fusion128_loc_imu/bag
+model grid: 3.0 m
+frames evaluated: 6604 (skipped 0 without pose/LiDAR match)
+ground truth: navmesh top-down, same label pipeline as training (fusion_data.py)
+
+                           cell3    IoU*  IoU obst  missed obst.  false alarm
+FusionOccNet (all)         83.2%   47.5%     49.0%        15.22%       23.62%
+LiDAR only (no ML)         91.2%   70.6%     69.7%        18.85%        3.98%
+LiDAR+depth rule           91.2%   70.6%     69.7%        18.85%        3.98%
+
+IoU* = training-style (all frames, empty frames count 1.0, comparable to report.json)
+IoU obst = averaged over frames with an obstacle in view (6402 of 6604)
+missed obst. = share of truly occupied cells predicted free; false alarm = share of free cells predicted occupied

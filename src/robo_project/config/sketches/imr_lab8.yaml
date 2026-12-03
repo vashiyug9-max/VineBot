@@ -1,0 +1,11 @@
+# IMR lab 8 sketch (the Habitat simulation room IMR_lab8.glb).
+# These values reproduce the map used so far EXACTLY (photo -> 768 x 1024 px, 0.02 m per pixel, centred), because
+# the Habitat scene was lined up with it. Do not change them for this sketch unless you re-align the simulation.
+image: sketch_map_imr_lab8.jpeg
+image_width_m: 15.36        # the whole working image (768 x 1024 px, portrait) is 15.36 m wide = 0.02 m per pixel
+resolution: 0.02
+threshold: 150
+paper_corners: none
+crop: false
+close_gaps_px: 9
+work_size_px: 1024

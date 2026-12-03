@@ -1,0 +1,4 @@
+bag /home/yug/robo_project_ws_merged/results/ours_nolidarmap_loc_imu/bag: 15162 poses over 368 s, robot drove 63.3 m
+LOCALIZATION   position error (m): mean 0.607  median 0.580  p95 1.034  max 1.070
+               heading error (deg): mean 4.513  median 3.942  p95 10.537  max 14.338
+WHEEL ODOMETRY only (no localization), position error (m): mean 0.455  median 0.379  p95 0.987  max 1.167

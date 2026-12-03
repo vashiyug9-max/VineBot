@@ -18,10 +18,15 @@ What runs (our nodes unchanged, connected by remaps / parameters - the same as t
                         (sensor stamps matched within sync_tolerance; Livox points moved to base_footprint
                         with the rig mounting; forget_s fades old obstacles)
   motion_planner      A* on sketch + ML obstacles (run with the python that has numba: python3 -m ...)
-Start pose: UNKNOWN by default - the robot localizes itself on the sketch (global localization): drive it a few
-metres with the joystick until the localization terminal says LOCALIZED (/localization/status); before that no
-pose is published and nothing moves autonomously. Known start pose: init_x:=.. init_y:=.. init_yaw:=.. (sketch
-map, m / rad), or "2D Pose Estimate" in RViz (/initialpose) at any time.
+Start pose: UNKNOWN by default - the robot localizes itself on the sketch WITHOUT moving (global_mode:=stationary):
+stationary_localizer looks around once (360 deg LiDAR, optional compass) and matches the view against the whole
+sketch; the particle filter starts from that pose. Until then no pose is published and nothing moves
+autonomously. If the room is symmetric the localizer reports AMBIGUOUS with numbered candidates in RViz and waits:
+give a compass (compass_topic:=/bno055/imu compass_offset_deg:=..) or pick one:
+  ros2 topic pub --once /localization/select_candidate std_msgs/msg/Int32 "{data: 1}"
+global_mode:=drive = the old search that needs ~1 m of joystick driving. Known start pose (debugging only):
+init_x:=.. init_y:=.. init_yaw:=.., or "2D Pose Estimate" in RViz (/initialpose) at any time.
+Map: sketch_map:=<name> = src/robo_project/config/sketches/<name>.yaml (real size of the drawing).
 """
 from launch import LaunchDescription
 from ament_index_python.packages import PackageNotFoundError, get_package_share_directory
@@ -40,6 +45,14 @@ def generate_launch_description():
                               description="start pose on the sketch map (m); empty = unknown, the robot localizes itself"),
         DeclareLaunchArgument("init_y", default_value=""),
         DeclareLaunchArgument("init_yaw", default_value="", description="rad, 0 = +x of the map"),
+        DeclareLaunchArgument("global_mode", default_value="stationary",
+                              description="unknown start: stationary (look around, no motion) | drive (old, needs ~1 m)"),
+        DeclareLaunchArgument("sketch_map", default_value="",
+                              description="config/sketches/<name>.yaml of the hand-drawn map; empty = imr_lab8"),
+        DeclareLaunchArgument("compass_topic", default_value="",
+                              description="sensor_msgs/Imu with absolute heading (e.g. /bno055/imu); empty = none"),
+        DeclareLaunchArgument("compass_offset_deg", default_value="0.0",
+                              description="map yaw = compass yaw + this (the localizer logs it once localized)"),
         DeclareLaunchArgument("use_ekf", default_value="true",
                               description="true: wheels + IMU (needs ros-humble-robot-localization and /imu/data); "
                                           "false: wheel odometry only (larger heading errors)"),
@@ -93,6 +106,7 @@ def generate_launch_description():
     pf = Node(package="robo_project", executable="sketch_pf_node", output="screen",
               parameters=[{"odom_topic": ParameterValue(odom_in, value_type=str),
                            "global_init": ParameterValue(unknown_start, value_type=bool),
+                           "global_mode": ParameterValue(L("global_mode"), value_type=str),
                            "init_x": ParameterValue(num("init_x"), value_type=float),
                            "init_y": ParameterValue(num("init_y"), value_type=float),
                            "init_yaw": ParameterValue(num("init_yaw"), value_type=float),
@@ -100,10 +114,20 @@ def generate_launch_description():
                            "corr_rot_per_m": ParameterValue(rot_m, value_type=float),
                            "noise_trans_per_m": ParameterValue(n_t, value_type=float),
                            "noise_rot_per_rad": ParameterValue(n_r, value_type=float)}])
-    runner = Node(package="robo_project", executable="runner_node", output="screen", remappings=[to_loc])
+    runner = Node(package="robo_project", executable="runner_node", output="screen", remappings=[to_loc],
+                  parameters=[{"sketch_map": ParameterValue(L("sketch_map"), value_type=str)}])
+    use_stationary = PythonExpression(["'", L("init_x"), "' == '' and '", L("global_mode"), "' == 'stationary'"])
+    localizer = Node(package="robo_project", executable="stationary_localizer", output="screen",
+                     condition=IfCondition(use_stationary),
+                     parameters=[{"odom_topic": ParameterValue(odom_in, value_type=str),
+                                  "lidar_topic": ParameterValue(L("lidar_topic"), value_type=str),
+                                  "compass_topic": ParameterValue(L("compass_topic"), value_type=str),
+                                  "compass_offset_deg": ParameterValue(L("compass_offset_deg"), value_type=float)}])
     fusion = Node(package="robo_project", executable="fusion_obstacle_node", output="screen",
+                  # lidar_map False: after the start (raw LiDAR, stationary localizer) the obstacle map comes ONLY
+                  # from the ML predictions - the raw LiDAR is used solely as an input to the ML model
                   parameters=[{"sync_tolerance": ParameterValue(L("sync_tolerance"), value_type=float),
-                               "forget_s": 20.0}],
+                               "forget_s": 20.0, "lidar_map": False}],
                   remappings=[to_loc,
                               ("/camera/front/image_raw", L("front_rgb")),
                               ("/camera/front/depth/image_raw", L("front_depth")),
@@ -115,4 +139,4 @@ def generate_launch_description():
         cmd=[L("python"), "-m", "robo_project.planning.motion_planner", "--ros-args",
              "-r", "/odom:=/localization/odom"],
         output="screen")
-    return LaunchDescription(args + [note, ekf, builtin, pf, runner, fusion, planner])
+    return LaunchDescription(args + [note, ekf, builtin, pf, localizer, runner, fusion, planner])

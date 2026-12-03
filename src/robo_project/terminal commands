@@ -1,332 +1,631 @@
-VineBot – Habitat simulation with ML obstacle avoidance
-=======================================================
+================================================================================
+VINEBOT - TERMINAL COMMANDS
+================================================================================
 
-Before you start (once)
-# - the workspace is at ~/robo_project_ws (otherwise change the "cd" lines below)
-#   NOTE 2026-11-12: on this PC it is currently one level deeper, ~/robo_project_ws/robo_project_ws. Either
-#   use that path in the cd lines, or move it up once (no terminals running), then rebuild:
-#     mv ~/robo_project_ws/robo_project_ws ~/rpw_tmp && rmdir ~/robo_project_ws && mv ~/rpw_tmp ~/robo_project_ws
-#     cd ~/robo_project_ws && rm -rf build install && colcon build --cmake-args -DPython3_EXECUTABLE=/usr/bin/python3
-# - conda env "habitat" with habitat_sim, torch and numba; ROS 2 Humble in /opt/ros/humble
-# - the ML checkpoint at ~/robo_project_ws/runs/fusion_mid360_e3.0/best.pt (not in git, 72 MB)
-# - the scene src/environment/IMR_lab8.glb + .navmesh and the map src/resources/sketch_map_imr_lab8.jpeg
-# Simulation: the terminals below. Real robot (motors + PS4): section "REAL ROBOT" near the end.
+Workspace: ~/robo_project_ws_merged      ROS 2 Humble      conda env: habitat
 
-Run order: build once -> Habitat -> robot model -> RViz -> runner (map) -> ML model -> planner.
-Wait for each step's "ready" line before starting the next one. Stop everything with Ctrl+C.
+HOW TO USE
+  - One block = one terminal. Open a new terminal, paste the whole block.
+  - Lines starting with # are notes; pasting them is harmless.
+  - Start the terminals in the given order. Stop: Ctrl+C in each terminal.
+  - Use normal Ubuntu terminals (Ctrl+Alt+T), not the VS Code terminal.
+  - Never run two simulations, or a simulation and the robot, at the same time.
 
-terminal 1  (build once - do NOT rebuild while the other terminals are running)
+CONTENTS
+  PART 1   Build (once)
+  PART 2   Simulation: 11 terminals  (or everything with one command)
+  PART 3   Real robot: 10 terminals
+  PART 4   Localization helpers
+  PART 5   New hand-drawn map
+  PART 6   Tests and recording
+  PART 7   Train the ML model
+  PART 8   Notes and known problems
+
+
+================================================================================
+PART 1 - BUILD
+================================================================================
+
+--------------------------------------------------------------------------------
+BUILD (once, and after code changes)
+--------------------------------------------------------------------------------
+# Close all other terminals first. Open new terminals afterwards.
+# Always build all 7 packages. Do not delete install/ and then build only some of them.
+# The last line must list: joy_gate, motion_confirm, wheel_imu_odom
 
 conda activate habitat
-cd ~/robo_project_ws
-rm -rf build install log
-colcon build --packages-select robo_project vinebot_description --cmake-args -DPython3_EXECUTABLE=/usr/bin/python3
+cd ~/robo_project_ws_merged
+source /opt/ros/humble/setup.bash
+colcon build --cmake-args -DPython3_EXECUTABLE=/usr/bin/python3
 source install/setup.bash
+ros2 pkg executables vinebot_bringup
 
-terminal 2  (Habitat simulation - sim/habitat_bridge.py)
+
+================================================================================
+PART 2 - SIMULATION: 11 TERMINALS
+================================================================================
+
+  No.  Terminal             What it does
+  ---  -------------------  ----------------------------------------------------
+   1   Habitat              simulator: robot, cameras, depth, LiDAR
+   2   Wheel odometry       simulated wheel odometry
+   3   Compass              simulated compass
+   4   Robot model          robot shown in RViz
+   5   Runner               loads the hand-drawn map, follows the path
+   6   ML model             predicts the local occupancy grid
+   7   Particle filter      tracks the position while driving
+   8   Start localization   finds the start position (raw LiDAR + compass)
+   9   Planner              A* path planning
+  10   Move confirmation    asks before each waypoint
+  11   RViz                 shows everything
+
+
+--------------------------------------------------------------------------------
+TERMINAL 1: HABITAT
+--------------------------------------------------------------------------------
+# Simulator
+# Wait for: Habitat Bridge fully initialized   (then start the others)
 
 conda activate habitat
-cd ~/robo_project_ws
+cd ~/robo_project_ws_merged
+source /opt/ros/humble/setup.bash
 source install/setup.bash
-python3 -m robo_project.sim.habitat_bridge
-# ready when: "Robot spawned at x=-4.10 y=4.90" and "Habitat Bridge fully initialized"
-# publishes the 4 cameras, front depth, the simulated LiDAR (/livox/lidar), /odom and TF.
-# LiDAR: realistic Mid-360 at the front mount (beam pattern measured on the real robot: it does not
-#   see low obstacles close to the robot). -p lidar_model:=planar = old flat scan that sees everything.
-# drive: -p drive_model:=tracked  = the real rubber tracks (skid steering, 140 kg): speed changes take time
-#   (track_lin_accel 0.5 m/s^2, track_ang_accel 1.5 rad/s^2) and turns slip (track_turn_efficiency 0.75 =
-#   the robot turns 75% of the commanded rate). Estimates - measure them on the robot. Default "ideal".
-# options:  --ros-args -p start_x:=-4.1 -p start_y:=4.9 -p start_yaw:=0.0
-#           -p gpu_device_id:=-1    (no NVIDIA GPU / VM: software rendering)
-#           -p show_window:=false   (no camera window)
+python3 -m robo_project.sim.habitat_bridge --ros-args -p start_x:=-4.1 -p start_y:=4.9 -p start_yaw:=0.0 -r /cmd_vel:=/cmd_vel_confirmed
 
-terminal 3  (robot model)
 
-cd ~/robo_project_ws
+--------------------------------------------------------------------------------
+TERMINAL 2: WHEEL ODOMETRY
+--------------------------------------------------------------------------------
+# Simulated wheel odometry
+
+conda activate habitat
+cd ~/robo_project_ws_merged
+source /opt/ros/humble/setup.bash
+source install/setup.bash
+python3 src/robo_project/sim/tools/wheel_odom_sim.py
+
+
+--------------------------------------------------------------------------------
+TERMINAL 3: COMPASS
+--------------------------------------------------------------------------------
+# Simulated compass
+
+conda activate habitat
+cd ~/robo_project_ws_merged
+source /opt/ros/humble/setup.bash
+source install/setup.bash
+python3 src/robo_project/sim/tools/compass_sim.py
+
+
+--------------------------------------------------------------------------------
+TERMINAL 4: ROBOT MODEL
+--------------------------------------------------------------------------------
+# Robot shown in RViz
+
+cd ~/robo_project_ws_merged
+source /opt/ros/humble/setup.bash
 source install/setup.bash
 ros2 launch vinebot_description robot_launch.py
 
-terminal 4  (RViz)
+
+--------------------------------------------------------------------------------
+TERMINAL 5: RUNNER
+--------------------------------------------------------------------------------
+# Loads the hand-drawn map and follows the path
+# Wait for: MAP BROADCAST SUCCESSFUL
 
 conda activate habitat
-cd ~/robo_project_ws
+cd ~/robo_project_ws_merged
+source /opt/ros/humble/setup.bash
 source install/setup.bash
-rviz2 -d src/vinebot_description/config/display_vinebot.rviz
-# shows: map, robot, planned path, goal, current waypoint, "ML Obstacle Map" (what the planner
-# avoids), "Fusion Local Grid" (raw 3 m model prediction), "LiDAR" (simulated scan),
-# "Sensor Rig (measured)" (needs the rig display below)
-# 3D view following the robot (to see the camera heights): use display_vinebot_3d.rviz instead
-#
-# rig display (optional, another terminal): footprint, cameras and LiDAR at their measured heights
-#   python3 src/robo_project/sim/tools/rig_viz.py
+python3 -m robo_project.ros.runner_node --ros-args -p sketch_map:=imr_lab8_calibrated -r /odom:=/localization/odom
 
-terminal 5  (runner: publishes /map from the sketch + follows /planned_path - ros/runner_node.py)
+
+--------------------------------------------------------------------------------
+TERMINAL 6: ML MODEL
+--------------------------------------------------------------------------------
+# Predicts the local occupancy grid (our model)
 
 conda activate habitat
-cd ~/robo_project_ws
+cd ~/robo_project_ws_merged
+source /opt/ros/humble/setup.bash
 source install/setup.bash
-ros2 run robo_project runner_node
-# ready when: "MAP BROADCAST SUCCESSFUL! Check RViz now."
-# map: src/resources/sketch_map_imr_lab8.jpeg
+python3 -m robo_project.ml.fusion.fusion_obstacle_node --ros-args -r /odom:=/localization/odom -p lidar_map:=false -p model_path:=$HOME/robo_project_ws_merged/runs/fusion_mid360_e3.0/best.pt
 
-terminal 6  (ML model: 4 RGB cameras + LiDAR + depth -> obstacle map - ml/fusion/fusion_obstacle_node.py)
+
+--------------------------------------------------------------------------------
+TERMINAL 7: PARTICLE FILTER
+--------------------------------------------------------------------------------
+# Tracks the position while driving
 
 conda activate habitat
-cd ~/robo_project_ws
+cd ~/robo_project_ws_merged
+source /opt/ros/humble/setup.bash
 source install/setup.bash
-ros2 run robo_project fusion_obstacle_node
-# ready when: "Obstacle map 768x1024 ... aligned with /map"
-# every prediction (~10/s, ~85 ms each on CPU) is fused into /fusion/obstacle_map.
-# model: runs/fusion_mid360_e3.0/best.pt (measured rig in config/vinebot_rig.yaml incl. the realistic
-#   Livox Mid-360 at the front, 3 m grid). Falls back to runs/fusion_real_rig_e3.0, then fusion_full_e1.2.
-# Besides the model's 3 m grid, the raw LiDAR is fused into the map out to 4 m
-#   (-p lidar_map_range:=4.0, -p lidar_map:=false to switch off). LiDAR free space only where its lowest
-#   beam could see a 25 cm obstacle (-p lidar_free_max_height:=0.25).
-# Real robot: /livox/lidar in the sensor frame (livox_frame) is moved to base_footprint with the rig
-#   LiDAR mounting (x 0.395, height 0.45, yaw 90) and the robot's own returns are removed.
+python3 -m robo_project.localization.sketch_pf_node --ros-args -p odom_topic:=/wheel_odom -p global_init:=true
 
-terminal 7  (A* planner - planning/motion_planner.py)
+
+--------------------------------------------------------------------------------
+TERMINAL 8: START LOCALIZATION
+--------------------------------------------------------------------------------
+# Finds the start position with raw LiDAR + compass; the robot stands still
+# Wait for: LOCALIZED at (x, y, yaw)   (the robot cannot drive before that)
+# If it says AMBIGUOUS: see PART 4
 
 conda activate habitat
-cd ~/robo_project_ws
+cd ~/robo_project_ws_merged
+source /opt/ros/humble/setup.bash
 source install/setup.bash
-python3 -m robo_project.planning.motion_planner
-# run it with the conda python (NOT "ros2 run": that uses /usr/bin/python3, which has no numba,
-# and A* then falls back to the slow pure-Python search: seconds instead of ~10 ms).
-# plans to (0,0) at start. Click "2D Goal Pose" in RViz for a new goal.
-# Obstacles from the ML model are added to the A* map; when one lies on the current path it
-# re-plans at once ("ML model: obstacle on the path"). No path at all: the robot is stopped and
-# planning is retried every 2 s. If the robot still gets stuck, runner_node reports it on
-# /blocked_point and the planner re-plans around it.
+python3 -m robo_project.localization.stationary_localizer_node --ros-args -p odom_topic:=/wheel_odom -p compass_topic:=/compass
 
-terminal 8  (optional: record a run, while terminals 2-7 are running; Ctrl+C to stop recording)
 
-cd ~/robo_project_ws
+--------------------------------------------------------------------------------
+TERMINAL 9: PLANNER
+--------------------------------------------------------------------------------
+# A* path planning
+
+conda activate habitat
+cd ~/robo_project_ws_merged
+source /opt/ros/humble/setup.bash
+source install/setup.bash
+python3 -m robo_project.planning.motion_planner --ros-args -r /odom:=/localization/odom
+
+
+--------------------------------------------------------------------------------
+TERMINAL 10: MOVE CONFIRMATION
+--------------------------------------------------------------------------------
+# Answer here:  y = this waypoint   a = all waypoints of this goal   s = stop
+
+cd ~/robo_project_ws_merged
+source /opt/ros/humble/setup.bash
+source install/setup.bash
+ros2 run vinebot_bringup motion_confirm
+
+
+--------------------------------------------------------------------------------
+TERMINAL 11: RVIZ
+--------------------------------------------------------------------------------
+# Set a goal with: 2D Goal Pose
+
+cd ~/robo_project_ws_merged
+source /opt/ros/humble/setup.bash
+source install/setup.bash
+rviz2 -d src/vinebot_description/config/display_localization.rviz
+
+
+--------------------------------------------------------------------------------
+ALTERNATIVE: ALL 11 TERMINALS WITH ONE COMMAND
+--------------------------------------------------------------------------------
+# Opens one window with 11 tabs (logs in logs/sim_run/). Use this OR the 11 terminals above.
+
+cd ~/robo_project_ws_merged
+./run_sim_all.sh
+
+
+--------------------------------------------------------------------------------
+STOP THE ONE-COMMAND SIMULATION
+--------------------------------------------------------------------------------
+# Stops all 11 tabs
+
+cd ~/robo_project_ws_merged
+./run_sim_all.sh stop
+
+
+--------------------------------------------------------------------------------
+VARIANTS OF THE ONE-COMMAND SIMULATION
+--------------------------------------------------------------------------------
+# Run only ONE of the last three lines, instead of ./run_sim_all.sh
+# 1: no compass    2: other start position (x y yaw)    3: choose the ML model (this one is ours, the default)
+
+cd ~/robo_project_ws_merged
+./run_sim_all.sh nocompass
+START="2.0 -3.5 1.57" ./run_sim_all.sh
+MODEL=$HOME/robo_project_ws_merged/runs/fusion_mid360_e3.0/best.pt ./run_sim_all.sh
+
+
+================================================================================
+PART 3 - REAL ROBOT: 10 TERMINALS
+================================================================================
+
+  Robot on the floor, orange e-stop remote in your hand.
+
+  No.  Terminal             What it does
+  ---  -------------------  ----------------------------------------------------
+   1   Motors + joystick    motor controller, PS4 joystick, wheel odometry
+   2   LiDAR                Livox Mid-360
+   3   Front camera         RealSense D455 (colour + depth)
+   4   IMU                  BNO055
+   5   Left camera          USB camera
+   6   Right camera         USB camera
+   7   Back camera          USB camera
+   8   Move confirmation    asks before each waypoint
+   9   Autonomy             localization, ML model, planner, runner
+  10   RViz                 shows everything
+
+  First: INSTALL (once) and FIND THE PORTS.  Before terminal 9: CHECK THE SENSORS.
+
+
+--------------------------------------------------------------------------------
+INSTALL (once)
+--------------------------------------------------------------------------------
+# Asks for your password
+
+sudo apt install ros-humble-ros2-control ros-humble-ros2-controllers ros-humble-diagnostic-updater ros-humble-twist-mux ros-humble-joy v4l-utils
+bash ~/robo_project_ws_merged/install_robot_drivers.sh
+
+
+--------------------------------------------------------------------------------
+FIND THE PORTS
+--------------------------------------------------------------------------------
+# Needed for robot terminals 1, 4, 5, 6 and 7
+# The motor controller and the IMU BOTH default to /dev/ttyUSB0: each needs its own port.
+# Best: use the long /dev/serial/by-id/... names, they do not change after a restart.
+
+ls -l /dev/serial/by-id/
+v4l2-ctl --list-devices
+
+
+--------------------------------------------------------------------------------
+ROBOT TERMINAL 1: MOTORS + JOYSTICK
+--------------------------------------------------------------------------------
+# Change /dev/ttyUSB0 to the motor controller's port
+# Wait for: Configured and activated roboteq_controller
+# odom_topic:=/wheel_odom is REQUIRED for autonomy (terminal 9).
+# Joystick: hold L2 + R2 fully until Calibrated, release, then hold L1 to drive.  O = emergency stop.
+# The joystick is already included: do NOT start joy_node, joy_gate or ps4_ros2 as well.
+
+cd ~/robo_project_ws_merged
+source /opt/ros/humble/setup.bash
+source install/setup.bash
+ros2 launch vinebot_bringup real_robot.launch.py odom_topic:=/wheel_odom serial_port:=/dev/ttyUSB0
+
+
+--------------------------------------------------------------------------------
+ROBOT TERMINAL 2: LIDAR
+--------------------------------------------------------------------------------
+# PC wired network: IPv4 manual 192.168.1.5, netmask 255.255.255.0 (LiDAR IP: see PART 8)
+
+source /opt/ros/humble/setup.bash
+source ~/drivers_ws/install/setup.bash
+ros2 launch livox_ros_driver2 rviz_MID360_launch.py
+
+
+--------------------------------------------------------------------------------
+ROBOT TERMINAL 3: FRONT CAMERA
+--------------------------------------------------------------------------------
+# RealSense D455
+
+source /opt/ros/humble/setup.bash
+ros2 launch realsense2_camera rs_launch.py enable_color:=true enable_depth:=true align_depth.enable:=true
+
+
+--------------------------------------------------------------------------------
+ROBOT TERMINAL 4: IMU
+--------------------------------------------------------------------------------
+# Change /dev/ttyUSB1 to the IMU's port. Topic: /bno055/imu
+
+source /opt/ros/humble/setup.bash
+ros2 run bno055 bno055 --ros-args --params-file /opt/ros/humble/share/bno055/config/bno055_params.yaml -p bno055:uart_port:=/dev/ttyUSB1
+
+
+--------------------------------------------------------------------------------
+ROBOT TERMINAL 5: LEFT CAMERA
+--------------------------------------------------------------------------------
+# Change /dev/video2 to the left camera
+
+source /opt/ros/humble/setup.bash
+ros2 run usb_cam usb_cam_node_exe --ros-args -r __node:=cam_left -r image_raw:=/camera/left/image_raw -r camera_info:=/camera/left/camera_info -p video_device:=/dev/video2
+
+
+--------------------------------------------------------------------------------
+ROBOT TERMINAL 6: RIGHT CAMERA
+--------------------------------------------------------------------------------
+# Change /dev/video4 to the right camera
+
+source /opt/ros/humble/setup.bash
+ros2 run usb_cam usb_cam_node_exe --ros-args -r __node:=cam_right -r image_raw:=/camera/right/image_raw -r camera_info:=/camera/right/camera_info -p video_device:=/dev/video4
+
+
+--------------------------------------------------------------------------------
+ROBOT TERMINAL 7: BACK CAMERA
+--------------------------------------------------------------------------------
+# Change /dev/video6 to the back camera
+
+source /opt/ros/humble/setup.bash
+ros2 run usb_cam usb_cam_node_exe --ros-args -r __node:=cam_back -r image_raw:=/camera/back/image_raw -r camera_info:=/camera/back/camera_info -p video_device:=/dev/video6
+
+
+--------------------------------------------------------------------------------
+CHECK THE SENSORS (before robot terminal 9)
+--------------------------------------------------------------------------------
+# Run the hz lines ONE BY ONE: each must print a rate. Ctrl+C, then the next one.
+
+source /opt/ros/humble/setup.bash
+ros2 topic hz /wheel_odom
+ros2 topic hz /livox/lidar
+ros2 topic hz /bno055/imu
+ros2 topic hz /camera/camera/color/image_raw
+ros2 topic hz /camera/camera/aligned_depth_to_color/image_raw
+ros2 topic hz /camera/left/image_raw
+ros2 topic hz /camera/right/image_raw
+ros2 topic hz /camera/back/image_raw
+
+
+--------------------------------------------------------------------------------
+CHECK THE IMU DIRECTION (before robot terminal 9)
+--------------------------------------------------------------------------------
+# Turn the robot LEFT with the joystick: the value must be POSITIVE
+# If it is negative: add  imu_yaw_sign:=-1.0  to the command of robot terminal 9
+
+source /opt/ros/humble/setup.bash
+ros2 topic echo /bno055/imu --field angular_velocity.z
+
+
+--------------------------------------------------------------------------------
+ROBOT TERMINAL 8: MOVE CONFIRMATION
+--------------------------------------------------------------------------------
+# Answer here:  y = this waypoint   a = all waypoints of this goal   s = stop
+
+cd ~/robo_project_ws_merged
+source /opt/ros/humble/setup.bash
+source install/setup.bash
+ros2 run vinebot_bringup motion_confirm
+
+
+--------------------------------------------------------------------------------
+ROBOT TERMINAL 9: AUTONOMY
+--------------------------------------------------------------------------------
+# Keep the robot still. Wait for: LOCALIZED   (before that the robot does not drive)
+# Change imr_lab8_calibrated to the sketch of YOUR room (PART 5).
+# If it says AMBIGUOUS: see PART 4
+
+conda activate habitat
+cd ~/robo_project_ws_merged
+source /opt/ros/humble/setup.bash
+source install/setup.bash
+ros2 launch vinebot_bringup autonomy.launch.py sketch_map:=imr_lab8_calibrated imu_topic:=/bno055/imu python:=$(which python3)
+
+
+--------------------------------------------------------------------------------
+ROBOT TERMINAL 9, WITH COMPASS (instead of the block above)
+--------------------------------------------------------------------------------
+# Replace 0.0 with your measured offset
+# Terminal 9 without compass prints  compass_offset_deg := ...  once it is LOCALIZED: use that value.
+
+conda activate habitat
+cd ~/robo_project_ws_merged
+source /opt/ros/humble/setup.bash
+source install/setup.bash
+ros2 launch vinebot_bringup autonomy.launch.py sketch_map:=imr_lab8_calibrated imu_topic:=/bno055/imu compass_topic:=/bno055/imu compass_offset_deg:=0.0 python:=$(which python3)
+
+
+--------------------------------------------------------------------------------
+ROBOT TERMINAL 10: RVIZ
+--------------------------------------------------------------------------------
+# Set a goal with: 2D Goal Pose
+# KNOWN PROBLEM: the robot MODEL starts in the middle of the map (see PART 8).
+# The localized position is the Localization Pose arrow / the particles.
+
+cd ~/robo_project_ws_merged
+source /opt/ros/humble/setup.bash
+source install/setup.bash
+rviz2 -d src/vinebot_description/config/display_localization.rviz
+
+
+--------------------------------------------------------------------------------
+CHECK: WHERE DOES THE ROBOT THINK IT IS?
+--------------------------------------------------------------------------------
+# Compare with the real place of the robot before driving (see PART 8)
+
+source /opt/ros/humble/setup.bash
+ros2 topic echo --once /localization/odom --field pose.pose.position
+
+
+--------------------------------------------------------------------------------
+TEST WITHOUT A ROBOT (laptop only)
+--------------------------------------------------------------------------------
+# Starts robot terminal 1 with simulated motors
+
+cd ~/robo_project_ws_merged
+source /opt/ros/humble/setup.bash
+source install/setup.bash
+ros2 launch vinebot_bringup real_robot.launch.py use_mock_hardware:=true joystick:=false odom_topic:=/wheel_odom
+
+
+================================================================================
+PART 4 - LOCALIZATION HELPERS  (while the simulation or the robot is running)
+================================================================================
+
+--------------------------------------------------------------------------------
+AMBIGUOUS: CHOOSE A CANDIDATE
+--------------------------------------------------------------------------------
+# Numbers are shown in RViz; change 1 to the right number. Robot standing still.
+
+source /opt/ros/humble/setup.bash
+ros2 topic pub --once /localization/select_candidate std_msgs/msg/Int32 "{data: 1}"
+
+
+--------------------------------------------------------------------------------
+LOOK AROUND AGAIN
+--------------------------------------------------------------------------------
+# Robot standing still
+
+source /opt/ros/humble/setup.bash
+ros2 topic pub --once /localization/relocalize std_msgs/msg/Empty "{}"
+
+
+--------------------------------------------------------------------------------
+APPROVE A MOVE FROM ANOTHER TERMINAL
+--------------------------------------------------------------------------------
+# Same as answering y: the robot MOVES
+
+source /opt/ros/humble/setup.bash
+ros2 topic pub --once /motion_confirm std_msgs/msg/Bool "{data: true}"
+
+
+--------------------------------------------------------------------------------
+STOP A MOVE FROM ANOTHER TERMINAL
+--------------------------------------------------------------------------------
+# Same as answering s (not a replacement for the e-stop)
+
+source /opt/ros/humble/setup.bash
+ros2 topic pub --once /motion_confirm std_msgs/msg/Bool "{data: false}"
+
+
+================================================================================
+PART 5 - NEW HAND-DRAWN MAP  (replace my_room with your name)
+================================================================================
+
+--------------------------------------------------------------------------------
+STEP 1: CREATE THE SETTINGS FILE
+--------------------------------------------------------------------------------
+# First copy the photo to ~/robo_project_ws_merged/src/resources/
+# In the file: set image: and ONE real size, for example room_width_m: (tape measure)
+
+cd ~/robo_project_ws_merged
+cp src/robo_project/config/sketches/TEMPLATE.yaml src/robo_project/config/sketches/my_room.yaml
+gedit src/robo_project/config/sketches/my_room.yaml
+
+
+--------------------------------------------------------------------------------
+STEP 2: CHECK THE MAP
+--------------------------------------------------------------------------------
+# Opens a picture with a 1 m / 10 m grid
+
+conda activate habitat
+cd ~/robo_project_ws_merged/src
+python3 -m robo_project.common.sketch_map robo_project/config/sketches/my_room.yaml --preview /tmp/my_room.png
+xdg-open /tmp/my_room.png
+
+
+STEP 3: USE THE MAP
+# Build (PART 1), then change imr_lab8_calibrated to my_room in simulation terminal 5 or robot terminal 9.
+# Draw: closed outer walls, open doorways, walls / pillars / big cabinets (no chairs), something asymmetric.
+
+
+================================================================================
+PART 6 - TESTS AND RECORDING
+================================================================================
+
+--------------------------------------------------------------------------------
+6-GOAL TEST
+--------------------------------------------------------------------------------
+# About 10 minutes. Stop everything else first.
+
+cd ~/robo_project_ws_merged
+FUSION_EXTRA="-p lidar_map:=false -p model_path:=$HOME/robo_project_ws_merged/runs/fusion_mid360_e3.0/best.pt" src/robo_project/sim/tools/run_regression.sh results/my_test "" loc_imu
+
+
+--------------------------------------------------------------------------------
+RECORD A SIMULATION RUN
+--------------------------------------------------------------------------------
+# Stop with Ctrl+C
+
+cd ~/robo_project_ws_merged
+source /opt/ros/humble/setup.bash
 source install/setup.bash
 mkdir -p bags
-ros2 bag record -o bags/my_run /odom /tf /tf_static /cmd_vel /map /planned_path /blocked_point /goal_pose /fusion/local_grid /fusion/obstacle_map /livox/lidar /camera/front/depth/image_raw
-# ~4 MB/s. Add /camera/{front,right,back,left}/image_raw to also keep the RGB images (~6 MB/s more).
+ros2 bag record -o bags/my_run /odom /wheel_odom /localization/odom /tf /tf_static /cmd_vel /map /planned_path /goal_pose /fusion/local_grid /fusion/obstacle_map /livox/lidar
 
-terminal 9  (optional: drive a fixed goal sequence instead of clicking goals in RViz)
 
-conda activate habitat
-cd ~/robo_project_ws
-source install/setup.bash
-python3 src/robo_project/sim/tools/goal_sequencer.py
-
-after recording  (analyse the run; results go to bags/my_run/analysis)
+--------------------------------------------------------------------------------
+ANALYSE THE RECORDING
+--------------------------------------------------------------------------------
+# Collisions and ML accuracy
 
 conda activate habitat
-cd ~/robo_project_ws
+cd ~/robo_project_ws_merged
+source /opt/ros/humble/setup.bash
 source install/setup.bash
 python3 src/robo_project/sim/tools/analyze_collisions.py bags/my_run src/environment/IMR_lab8.navmesh bags/my_run/analysis
 python3 src/robo_project/ml/tools/eval_model.py bags/my_run src/environment/IMR_lab8.navmesh src/robo_project bags/my_run/analysis
-# analyze_collisions: contacts in Habitat + robot body overlapping obstacles, with a map image
-# eval_model: ML model accuracy vs ground truth, compared with LiDAR alone
 
-LOCALIZATION  (sketch particle filter - localization/sketch_pf_node.py)
 
-# The filter tracks the pose on the hand-drawn /map with odometry + the ML grid (/fusion/local_grid) and
-# publishes /localization/odom. Runner, planner and ML node then use it INSTEAD of the true /odom by a
-# remap only:  --ros-args -r /odom:=/localization/odom   (no code change in those nodes)
-# Start pose: -p init_x/init_y/init_yaw (default = simulation spawn -4.10 4.90 0) or RViz "2D Pose Estimate".
-# Accuracy (simulation): 4 cm on a perfect map; ~0.7 m mean (max ~1.2 m) on the hand-drawn sketch, because
-#   the sketch itself is drawn up to ~0.8 m off reality (on the real robot the sketch IS the map).
-# Defaults = wheels + IMU odometry (EKF). Wheel odometry ONLY: add
-#   -p noise_trans_per_m:=0.08 -p noise_rot_per_rad:=0.10 -p corr_rot_per_rad:=0.15 -p corr_rot_per_m:=0.05
-#   (tracks slip in turns -> heading errors up to ~25 deg -> an IMU is needed for safe autonomous driving)
-# RViz: "Localization Particles" (green arrows) and "Localization Pose" (yellow, with uncertainty).
+--------------------------------------------------------------------------------
+SCORE THE ML MODEL ON THE TEST DATA
+--------------------------------------------------------------------------------
+# Uses the conda env fusion_train
 
-simulation with localization: terminals 2-4 as above, then instead of terminals 5-7:
+conda activate fusion_train
+cd ~/robo_project_ws_merged
+export PYTHONNOUSERSITE=1 PYTHONPATH=$PWD/src
+python -m robo_project.ml.tools.eval_testset runs/fusion_mid360_e3.0/best.pt --data $HOME/11_nov_robo_project_ws/data/fusion_mid360_test --scene IMR_lab8
 
-terminal L1  (simulated odometry - the real robot does not need this)
-conda activate habitat
-cd ~/robo_project_ws
-source install/setup.bash
-python3 src/robo_project/sim/tools/wheel_odom_sim.py --ros-args -p rot_scale:=1.01 -p rot_noise:=0.01
-# publishes /wheel_odom like wheels + IMU (1% turn error). Without the -p: wheels only (3% distance,
-#   8% turn error) - then start the filter with the wheel-only settings above.
 
-terminal L2  (particle filter)
-conda activate habitat
-cd ~/robo_project_ws
-source install/setup.bash
-ros2 run robo_project sketch_pf_node
-# ready when: "Map 768x1024 ..." and "PF started at (-4.10, 4.90, 0 deg)"; logs every 20 updates
-# other start: -p init_x:=... -p init_y:=... -p init_yaw:=...   (or "2D Pose Estimate" in RViz)
+--------------------------------------------------------------------------------
+RECORD ALL SENSORS ON THE REAL ROBOT
+--------------------------------------------------------------------------------
+# Robot terminals 1-7 running; drive with the joystick; stop with Ctrl+C
 
-terminals L3-L5  (runner, ML, planner on the localized pose - start in this order, as terminals 5-7)
-ros2 run robo_project runner_node --ros-args -r /odom:=/localization/odom
-ros2 run robo_project fusion_obstacle_node --ros-args -r /odom:=/localization/odom -p forget_s:=20.0
-python3 -m robo_project.planning.motion_planner --ros-args -r /odom:=/localization/odom
-# forget_s: old obstacle evidence fades (pose corrections would otherwise leave ghost obstacles that close
-#   corridors). The planner parks with 0.80 m of room from obstacles (robot corner radius 0.65 m).
+cd ~/robo_project_ws_merged
+source /opt/ros/humble/setup.bash
+mkdir -p bags
+ros2 bag record -o bags/real_run /wheel_odom /bno055/imu /livox/lidar /tf /tf_static /camera/camera/color/image_raw /camera/camera/aligned_depth_to_color/image_raw /camera/left/image_raw /camera/right/image_raw /camera/back/image_raw
 
-# whole test headless:  src/robo_project/sim/tools/run_regression.sh results/my_loc_test "" loc_imu
-#   (loc = wheel odometry only; loc_imu = wheels + IMU) - prints goals / contacts / overlap and the
-#   localization error vs the true pose (sim/tools/loc_error.py)
-# tune offline on a recording (seconds per try, also with seed=N to check robustness):
-#   python3 src/robo_project/sim/tools/pf_replay.py results/my_test/bag rot_scale=1.01 rot_noise=0.01
-# Your friend's first version (live_global_pose_node, localization_navigation_bridge, localization_motion_gate,
-#   cmn_*.launch.py) is kept unchanged for reference; it searches the whole map every 10 s at 4 headings
-#   and was 1.8-9.3 m off - use sketch_pf_node instead.
 
-regression test  (whole stack headless: 6 goals + the former freeze spot, recorded and analysed, ~10 min)
+--------------------------------------------------------------------------------
+CHECK A LIVOX VIEWER RECORDING (LVX2)
+--------------------------------------------------------------------------------
+# Report in results/real_lidar
 
 conda activate habitat
-cd ~/robo_project_ws
-src/robo_project/sim/tools/run_regression.sh results/my_test
-src/robo_project/sim/tools/run_regression.sh results/my_test_tracked "-p drive_model:=tracked"
-# stop the other terminals first (the script kills leftover nodes). Prints per goal REACHED/TIMEOUT,
-# stalls / NO PATH / contacts, body overlap (analyze_collisions) and model accuracy (eval_model).
-# Goals closer than 0.70 m to an obstacle are moved up to 0.5 m by the planner so the 1.15 x 0.60 m body
-# fits ("Driving to ... instead"); RViz "Goal" shows where the robot will really park.
-
-check a real LiDAR recording  (LVX2 file from Livox Viewer 2, e.g. ~/Downloads/lidar_data)
-
-conda activate habitat
-cd ~/robo_project_ws
+cd ~/robo_project_ws_merged
+source /opt/ros/humble/setup.bash
 source install/setup.bash
 python3 src/robo_project/ml/tools/real_lidar_check.py ~/Downloads/lidar_data results/real_lidar
-# runs the points through what fusion_obstacle_node does on the real robot (rig mounting -> base_footprint,
-# self-returns removed, obstacle band, 3 m model grid). results/real_lidar/report.txt: floor height
-# (checks the LiDAR height), tilt, lowest visible obstacle per distance; frames.png: pictures.
 
-retrain the ML model  (after the sensor rig changes - config/vinebot_rig.yaml; ml/fusion/)
 
-# once: a separate conda env with GPU torch. PYTHONNOUSERSITE=1 + empty PYTHONPATH are needed because a
-# CPU-only torch in ~/.local and the ROS python paths would otherwise shadow the env's packages.
-conda create -y -n fusion_train python=3.10
-conda activate fusion_train
-export PYTHONNOUSERSITE=1 PYTHONPATH=
-pip install torch torchvision --index-url https://download.pytorch.org/whl/cu126
-pip install opencv-python-headless numpy pyyaml
+================================================================================
+PART 7 - TRAIN THE ML MODEL
+================================================================================
 
-# 1. collect samples in Habitat with the rig (conda env habitat, ~38 samples/s, ~42 KB each)
-#    LiDAR = realistic Mid-360 at the front mount (sim/lidar_sim.py, beam pattern from the real recording)
+--------------------------------------------------------------------------------
+STEP 1: COLLECT SIMULATED TRAINING DATA
+--------------------------------------------------------------------------------
+# 40,000 samples
+
 conda activate habitat
-cd ~/robo_project_ws
+cd ~/robo_project_ws_merged
+source /opt/ros/humble/setup.bash
 source install/setup.bash
 python3 -m robo_project.ml.fusion.collect_data --scenes src/environment/IMR_lab8.glb src/environment/Denmark.glb --samples-per-scene 20000 --out data/fusion_mid360
 
-# 2. train on the GPU (fine-tune from the previous model; ~80 samples/s on the RTX 3050)
+
+--------------------------------------------------------------------------------
+STEP 2: TRAIN
+--------------------------------------------------------------------------------
+# About 35 minutes. Writes a NEW folder (runs/fusion_new); our model is not overwritten.
+
 conda activate fusion_train
-cd ~/robo_project_ws
-export PYTHONNOUSERSITE=1 PYTHONPATH=$HOME/robo_project_ws/src
-python -m robo_project.ml.fusion.train_fusion --data data/fusion_mid360 --extent 3.0 --rig src/robo_project/config/vinebot_rig.yaml --init-from runs/fusion_real_rig_e3.0/best.pt --no-imagenet --epochs 6 --batch 32 --workers 10 --out runs/fusion_mid360_e3.0
-# writes best.pt, report.json (validation scores incl. LiDAR-only baseline) and examples.png.
-# fusion_obstacle_node picks runs/fusion_mid360_e3.0/best.pt automatically (else fusion_real_rig_e3.0, fusion_full_e1.2),
-# and warns when the model was trained for another rig than config/vinebot_rig.yaml.
+cd ~/robo_project_ws_merged
+export PYTHONNOUSERSITE=1 PYTHONPATH=$PWD/src
+python -m robo_project.ml.fusion.train_fusion --data data/fusion_mid360 --extent 3.0 --rig src/robo_project/config/vinebot_rig.yaml --init-from runs/fusion_mid360_e3.0/best.pt --no-imagenet --epochs 6 --batch 32 --workers 10 --out runs/fusion_new
 
-REAL ROBOT  (motors + PS4 joystick - packages serial, ps4_ros2, roboteq_controller_ros2, vinebot_bringup)
 
-# once: system packages, then build (system python, no conda needed)
-sudo apt install ros-humble-ros2-control ros-humble-ros2-controllers ros-humble-diagnostic-updater ros-humble-twist-mux
-cd ~/robo_project_ws
-source /opt/ros/humble/setup.bash
-colcon build --packages-select serial roboteq ps4_ros2 vinebot_bringup
-# whole workspace at once (7 packages): colcon build --cmake-args -DPython3_EXECUTABLE=/usr/bin/python3
+================================================================================
+PART 8 - NOTES AND KNOWN PROBLEMS
+================================================================================
 
-robot terminal 1  (motors, joystick, who-drives logic, robot model for TF)
-
-cd ~/robo_project_ws
-source install/setup.bash
-ros2 launch vinebot_bringup real_robot.launch.py
-# ready when: "Configured and activated roboteq_controller" and "... joint_state_broadcaster"
-# options: serial_port:=/dev/ttyUSB0  baud_rate:=115200  joystick:=false  enable_button:=4 (L1)
-#          confirm_moves:=true (default; autonomy only via robot terminal 1b)
-#          use_mock_hardware:=true  (no robot attached: test the whole chain on a laptop)
-# before driving: release the ORANGE e-stop remote (unscrew the black button, press green) and keep it
-#   in your hand - it is the real emergency stop.
-# PS4: calibrate first (follow the ps4_ros2 prints). Drive only while holding L1:
-#   R2/L2 = forward/back (1/10 speed; with Square 1/5, with X full), left stick = turn.
-#   O = stop everything (/emergency lock in twist_mux). Release L1 -> one stop, then autonomy may drive.
-# who drives (twist_mux, vinebot_bringup/config/twist_mux.yaml):
-#   joystick /cmd_vel_joy (only while L1 held) > autonomy /cmd_vel (our runner_node) ; /emergency blocks all
-#   -> /roboteq_controller/cmd_vel_unstamped. Odometry: /odom + TF odom -> base_footprint (wheel encoders).
-# robot model for TF = our vinebot_description (base_footprint at the track centre, sensors as in
-#   config/vinebot_rig.yaml); the roboteq model is only used inside the controller_manager.
-# check:  ros2 control list_controllers   (both "active")
-
-robot terminals 1c / 1d  (OPTIONAL: joystick as two separate terminals instead of inside terminal 1)
-# start terminal 1 with joystick:=false, then:
-ros2 run joy joy_node                                                          # 1c: reads the PS4 pad -> /joy
-ros2 run ps4_ros2 ps4_ros2 --ros-args -p pub_topic:=/cmd_vel_joy_raw           # 1d: /joy -> speeds
-ros2 run vinebot_bringup joy_gate                                              # 1e: drives only while L1 is held
-# WARNING: "ros2 run ps4_ros2 ps4_ros2" WITHOUT -p pub_topic sends straight to the motors
-#   (/roboteq_controller/cmd_vel_unstamped): no L1 deadman, no twist_mux priority, no move confirmation.
-#   That is how the original Vinebot_ros2 repo drives; only use it with the robot lifted / in an open space.
-
-robot terminal 1b  (move confirmation - run it in its OWN terminal, it asks here)
-
-cd ~/robo_project_ws
-source install/setup.bash
-ros2 run vinebot_bringup motion_confirm
-# with confirm_moves:=true (default of real_robot.launch.py) the autonomy (/cmd_vel of runner_node)
-# reaches the motors ONLY through this node. It asks before EVERY waypoint: the robot is held, the terminal shows
-#   "NEXT WAYPOINT - robot held: waypoint 2/5 at (1.20, 3.40): 2.35 m away, 37 deg to the left"
-#   and asks "Move to this waypoint? [y/N]":  y = drive to this waypoint,  a = all remaining waypoints of this
-#   goal,  s = stop any time,  anything else = stay. A re-plan that moves a waypoint < 0.30 m keeps its approval.
-# Without this terminal the robot never drives autonomously.
-# answer from another terminal instead:  ros2 topic pub --once /motion_confirm std_msgs/msg/Bool "{data: true}"
-# switch it off: ros2 launch vinebot_bringup real_robot.launch.py confirm_moves:=false
-# test it in the SIMULATION: start the bridge with  --ros-args -r /cmd_vel:=/cmd_vel_confirmed
-
-robot terminals 2-4  sensors (drivers not in this workspace - install them once on the robot PC with
-  bash ~/robo_project_ws/install_robot_drivers.sh     (asks for the sudo password; Livox is built in ~/drivers_ws)
-  then: echo 'source ~/drivers_ws/install/setup.bash' >> ~/.bashrc )
-# Livox network: PC wired IPv4 manual 192.168.1.5/24 (default MID360_config.json); Mid-360 = 192.168.1.1XX
-#   (XX = last 2 serial digits; default config: .12). Other IP: edit "ip" in
-#   ~/drivers_ws/src/livox_ros_driver2/config/MID360_config.json, then (conda OFF, system python):
-#   cd ~/drivers_ws && colcon build --packages-select livox_ros_driver2 --cmake-args -DROS_EDITION=ROS2 -DDISTRO_ROS=humble -DPython3_EXECUTABLE=/usr/bin/python3
-ros2 launch livox_ros_driver2 rviz_MID360_launch.py                       # /livox/lidar PointCloud2
-ros2 launch realsense2_camera rs_launch.py enable_color:=true enable_depth:=true align_depth.enable:=true
-#   -> /camera/camera/color/image_raw + /camera/camera/aligned_depth_to_color/image_raw (16UC1 mm: supported)
-# side / back cameras -> /camera/left/image_raw, /camera/right/image_raw, /camera/back/image_raw (or pass
-#   other names to autonomy.launch.py). IMU (BNO055 or D455 IMU + imu_filter_madgwick) -> /imu/data
-#   (only the gyro z rate is used; the robot must stand still for the first 2 s: gyro bias)
-
-robot terminal 5  (AUTONOMY: localization + ML + planner + path follower)
-# odometry = vinebot_bringup wheel_imu_odom (started by autonomy.launch.py): distance from the wheels, turn from
-#   the IMU gyro, gyro bias learned whenever the robot stands still (leave it still for 2 s after start).
-#   odometry:=ekf uses robot_localization instead (installed; 15 deg vs 4 deg mean heading error in the test,
-#   because the EKF cannot remove the gyro bias)
-cd ~/robo_project_ws
-source install/setup.bash
-ros2 launch vinebot_bringup real_robot.launch.py odom_topic:=/wheel_odom     # (= robot terminal 1, with this option)
-ros2 launch vinebot_bringup autonomy.launch.py python:=$(which python3)
-# start pose UNKNOWN (default): the robot localizes itself on the sketch. Drive it a few metres with the joystick
-#   (hold L1) until the log says "LOCALIZED at (x, y, yaw)" (also: ros2 topic echo /localization/status).
-#   In the simulation test it needed 3.6-4.2 m of driving. Before that no pose is published, so the planner and
-#   path follower wait and nothing moves autonomously. RViz "Localization Particles" shows the cloud shrinking.
-# start pose known: add init_x:=<x> init_y:=<y> init_yaw:=<rad> (sketch map), or "2D Pose Estimate" in RViz.
-# python: an interpreter with numba (fast A*), e.g. the conda env. use_ekf:=false = wheels only (worse).
-# odometry:=builtin (default) | ekf | auto (ekf if installed)
-# imu_yaw_sign:=-1.0 if the IMU is mounted upside down (check: "ros2 topic echo /imu/data" - turning LEFT
-#   with the joystick must give a POSITIVE angular_velocity.z). imu_topic:=... if the driver uses another name.
-# path follower (runner_node): corners up to 75 deg are driven (40-75 deg as a slow tight curve, if the live ML
-#   grid shows room), sharper ones turned on the spot. Before turning
-#   on the spot it checks the area the body sweeps on the live ML grid; if blocked it turns the other way
-#   round or does a multi-point turn ("manoeuvre: ..." in the log). Obstacle within 12 cm of the front
-#   bumper -> it stops and the planner re-plans.
-# Moves only after "y" in robot terminal 1b (motion_confirm), joystick (L1) always overrides, O = stop.
-# Same launch tested end to end in the simulation: src/robo_project/sim/tools/run_autonomy_test.sh results/x
-
-notes for the real robot
-# - Livox: use rviz_MID360_launch.py (PointCloud2); msg_MID360_launch.py publishes Livox CustomMsg, which
-#   fusion_obstacle_node cannot read. Keep the extrinsic in MID360_config.json at 0: our rig rotates the
-#   points (lidar yaw_deg 90). Check with ml/tools/real_lidar_check.py on a recording ("yaw OK").
-# - still to check ON the robot (cannot be tested in simulation): motor directions (drive slowly with the
-#   joystick first), the IMU topic name, side/back camera topics and fields of view, and the start pose.
-#   First autonomous runs: motion_confirm on, low speed, orange e-stop in hand.
-# - to simulate the real controller limits: bridge -p drive_model:=tracked -p track_lin_accel:=0.5
-#   -p track_ang_accel:=0.5  (roboteq control.yaml: max 1.0 m/s, 1.0 rad/s, accel 0.5)
-
-notes
-# build error "No module named 'catkin_pkg'" (conda python): use the --cmake-args flag above.
-# build error "can't copy 'resource/robo_project'": the empty marker file src/robo_project/resource/robo_project
-#   is missing - restore it (git checkout -- src/robo_project/resource/robo_project, or: touch it).
-# fusion_obstacle_node "Fusion checkpoint not found": copy best.pt to runs/fusion_full_e1.2/.
-# rviz2 "symbol lookup error ... libpthread ... GLIBC_PRIVATE": you started it from the VS Code (snap)
-#   terminal; use a normal Ubuntu terminal, or run first:
-#   unset GTK_PATH GTK_EXE_PREFIX LOCPATH GIO_MODULE_DIR GDK_PIXBUF_MODULE_FILE GDK_PIXBUF_MODULEDIR GSETTINGS_SCHEMA_DIR GTK_IM_MODULE_FILE
+# Raw LiDAR is used only to find the start position. Afterwards navigation uses only the ML predictions
+#   (lidar_map:=false); the LiDAR is still one of the inputs of the ML model.
+# Speeds on the real robot are team settings (0.2 m/s, 0.4 rad/s): do not change them.
+# Real robot, RViz model in the middle: the robot model is drawn from TF (map -> odom -> base_footprint).
+#   runner_node always sends map -> odom = 0 and the wheel odometry starts at 0, so the model starts at (0, 0).
+#   Localization publishes /localization/odom but no TF. Compare with CHECK: WHERE DOES THE ROBOT THINK IT IS? (PART 3):
+#     it shows the real place      -> only the RViz drawing is wrong
+#     it prints nothing            -> not localized yet (AMBIGUOUS, or no LiDAR / odometry / map)
+#     it is also about (0, 0)      -> the localization itself is wrong: do NOT drive autonomously
+# Never start the runner, planner or ML node on the real robot by hand without
+#   --ros-args -r /odom:=/localization/odom   (robot terminal 9 does it). Without it they believe the robot is at (0, 0).
+# LiDAR IP: 192.168.1.1XX (XX = last two digits of the serial number). If it is not 192.168.1.12, change "ip" in
+#   ~/drivers_ws/src/livox_ros_driver2/config/MID360_config.json and rebuild (conda off):
+#     conda deactivate
+#     cd ~/drivers_ws
+#     source /opt/ros/humble/setup.bash
+#     colcon build --packages-select livox_ros_driver2 --cmake-args -DROS_EDITION=ROS2 -DDISTRO_ROS=humble -DPython3_EXECUTABLE=/usr/bin/python3
+# Use rviz_MID360_launch.py, not msg_MID360_launch.py (other message type). Keep its extrinsic at 0.
+# "No module named 'catkin_pkg'" or "em has no attribute BUFFERED_OPT": build with the --cmake-args of PART 1.
+# "Package 'vinebot_bringup' not found": run PART 1 again, then open a new terminal.
+# Planner: use python3 -m (conda), not ros2 run: the system python has no numba and planning takes seconds.
+# RViz / gnome-terminal "libpthread ... GLIBC_PRIVATE": started from VS Code; use a normal Ubuntu terminal.
+# More on localization: STATIONARY_LOCALIZATION.md

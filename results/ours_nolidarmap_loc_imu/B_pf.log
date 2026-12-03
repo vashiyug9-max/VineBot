@@ -1,0 +1,24 @@
+[INFO] [1795905110.241896007] [sketch_pf]: Sketch PF: 600 particles, odometry /wheel_odom, start (-4.29, 2.12, -47 deg). Waiting for /map ...
+[INFO] [1795905110.242939643] [sketch_pf]: PF started at (-4.29, 2.12, -47 deg)
+[WARN] [1795905111.207309224] [sketch_pf]: New publisher discovered on topic '/map', offering incompatible QoS. No messages will be received from it. Last incompatible policy: DURABILITY
+[INFO] [1795905125.331466617] [sketch_pf]: Map 768x1024 @ 0.019999999552965164 m, origin (-7.68, -10.24); sketch blurred with sigma 0.4 m
+[INFO] [1795905136.244853906] [sketch_pf]: PF update 20: (-3.73, 2.14, -91 deg), spread 0.03 m, Neff 549
+[INFO] [1795905141.904882158] [sketch_pf]: PF update 40: (-3.81, 1.07, -91 deg), spread 0.05 m, Neff 268
+[INFO] [1795905148.204370839] [sketch_pf]: PF update 60: (-3.60, -0.21, -85 deg), spread 0.06 m, Neff 402
+Traceback (most recent call last):
+  File "/home/yug/robo_project_ws_merged/install/robo_project/lib/robo_project/sketch_pf_node", line 33, in <module>
+    sys.exit(load_entry_point('robo-project==0.1.0', 'console_scripts', 'sketch_pf_node')())
+  File "/home/yug/robo_project_ws_merged/install/robo_project/lib/python3.10/site-packages/robo_project/localization/sketch_pf_node.py", line 472, in main
+    rclpy.spin(node)
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/__init__.py", line 229, in spin
+    executor.spin_once()
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 812, in spin_once
+    self._spin_once_impl(timeout_sec)
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 801, in _spin_once_impl
+    handler, entity, node = self.wait_for_ready_callbacks(timeout_sec=timeout_sec)
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 784, in wait_for_ready_callbacks
+    return next(self._cb_iter)
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 685, in _wait_for_ready_callbacks
+    raise ExternalShutdownException()
+rclpy.executors.ExternalShutdownException
+[ros2run]: Process exited with failure 1

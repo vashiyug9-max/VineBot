@@ -1,0 +1,81 @@
+[INFO] [1796157416.569186019] [sketch_pf]: Sketch PF: 600 particles, odometry /wheel_odom, start (-4.10, 4.90, 0 deg). Waiting for /map ...
+[INFO] [1796157416.577448036] [sketch_pf]: PF started at (-4.10, 4.90, 0 deg)
+[WARN] [1796157417.531310472] [sketch_pf]: New publisher discovered on topic '/map', offering incompatible QoS. No messages will be received from it. Last incompatible policy: DURABILITY
+[INFO] [1796157433.667640188] [sketch_pf]: Map 768x1024 @ 0.019999999552965164 m, origin (-7.68, -10.24); sketch blurred with sigma 0.4 m
+[INFO] [1796157444.800747352] [sketch_pf]: PF update 20: (-3.36, 4.79, 59 deg), spread 0.05 m, Neff 341
+[INFO] [1796157450.376513387] [sketch_pf]: PF update 40: (-2.44, 5.13, 7 deg), spread 0.06 m, Neff 551
+[INFO] [1796157456.045290884] [sketch_pf]: PF update 60: (-1.38, 4.89, -37 deg), spread 0.08 m, Neff 322
+[INFO] [1796157462.578198821] [sketch_pf]: PF update 80: (-0.49, 3.82, -49 deg), spread 0.09 m, Neff 308
+[INFO] [1796157468.286563888] [sketch_pf]: PF update 100: (-0.02, 2.85, -88 deg), spread 0.09 m, Neff 345
+[INFO] [1796157474.852251824] [sketch_pf]: PF update 120: (-0.01, 1.48, -89 deg), spread 0.09 m, Neff 433
+[INFO] [1796157481.616656515] [sketch_pf]: PF update 140: (0.02, 0.13, -96 deg), spread 0.09 m, Neff 556
+[INFO] [1796157489.011377770] [sketch_pf]: PF update 160: (0.31, -1.08, -67 deg), spread 0.10 m, Neff 590
+[INFO] [1796157495.153768104] [sketch_pf]: PF update 180: (0.84, -2.20, -43 deg), spread 0.11 m, Neff 389
+[INFO] [1796157501.851867758] [sketch_pf]: PF update 200: (1.48, -3.31, -56 deg), spread 0.17 m, Neff 468
+[INFO] [1796157507.787223311] [sketch_pf]: PF update 220: (2.46, -3.47, -3 deg), spread 0.10 m, Neff 288
+[INFO] [1796157513.719077479] [sketch_pf]: PF update 240: (3.93, -3.10, 22 deg), spread 0.04 m, Neff 534
+[INFO] [1796157520.403118977] [sketch_pf]: PF update 260: (4.42, -2.89, -54 deg), spread 0.05 m, Neff 307
+[INFO] [1796157524.336567619] [sketch_pf]: PF update 280: (4.39, -2.81, -148 deg), spread 0.04 m, Neff 545
+[INFO] [1796157530.361272927] [sketch_pf]: PF update 300: (3.22, -2.85, -172 deg), spread 0.04 m, Neff 576
+[INFO] [1796157536.807940777] [sketch_pf]: PF update 320: (1.97, -3.09, -167 deg), spread 0.07 m, Neff 469
+[INFO] [1796157542.372067568] [sketch_pf]: PF update 340: (0.98, -2.69, 138 deg), spread 0.09 m, Neff 397
+[INFO] [1796157547.847083770] [sketch_pf]: PF update 360: (0.56, -1.92, 86 deg), spread 0.10 m, Neff 564
+[INFO] [1796157554.370091954] [sketch_pf]: PF update 380: (0.70, -0.63, 77 deg), spread 0.10 m, Neff 404
+[INFO] [1796157560.131921429] [sketch_pf]: PF update 400: (1.00, 0.41, 40 deg), spread 0.10 m, Neff 287
+[INFO] [1796157566.382457711] [sketch_pf]: PF update 420: (2.06, 0.83, 35 deg), spread 0.09 m, Neff 529
+[INFO] [1796157572.633813372] [sketch_pf]: PF update 440: (3.26, 1.09, 1 deg), spread 0.06 m, Neff 481
+[INFO] [1796157579.837799569] [sketch_pf]: PF update 460: (4.35, 1.03, 5 deg), spread 0.05 m, Neff 566
+[INFO] [1796157584.066392050] [sketch_pf]: PF update 480: (4.31, 0.93, -94 deg), spread 0.04 m, Neff 446
+[INFO] [1796157589.022955169] [sketch_pf]: PF update 500: (3.92, 0.88, 177 deg), spread 0.05 m, Neff 287
+[INFO] [1796157595.767722218] [sketch_pf]: PF update 520: (2.51, 1.02, 167 deg), spread 0.07 m, Neff 598
+[INFO] [1796157602.432424487] [sketch_pf]: PF update 540: (1.22, 1.44, 163 deg), spread 0.10 m, Neff 388
+[INFO] [1796157608.892614186] [sketch_pf]: PF update 560: (0.11, 1.87, 150 deg), spread 0.12 m, Neff 539
+[INFO] [1796157614.641261113] [sketch_pf]: PF update 580: (-0.21, 2.97, 103 deg), spread 0.06 m, Neff 517
+[INFO] [1796157621.372766110] [sketch_pf]: PF update 600: (-0.56, 4.27, 98 deg), spread 0.11 m, Neff 594
+[INFO] [1796157626.995865293] [sketch_pf]: PF update 620: (-1.15, 5.05, 146 deg), spread 0.12 m, Neff 558
+[INFO] [1796157633.478033828] [sketch_pf]: PF update 640: (-2.30, 5.38, 157 deg), spread 0.07 m, Neff 321
+[INFO] [1796157639.575746416] [sketch_pf]: PF update 660: (-3.50, 5.27, -174 deg), spread 0.04 m, Neff 267
+[INFO] [1796157646.372794559] [sketch_pf]: PF update 680: (-3.94, 4.99, -95 deg), spread 0.05 m, Neff 257
+[INFO] [1796157650.449902666] [sketch_pf]: PF update 700: (-3.88, 4.95, 3 deg), spread 0.05 m, Neff 568
+[INFO] [1796157655.950658178] [sketch_pf]: PF update 720: (-2.97, 5.29, 10 deg), spread 0.06 m, Neff 376
+[INFO] [1796157661.237652722] [sketch_pf]: PF update 740: (-2.02, 5.26, -21 deg), spread 0.06 m, Neff 552
+[INFO] [1796157667.695989719] [sketch_pf]: PF update 760: (-0.91, 4.43, -27 deg), spread 0.06 m, Neff 583
+[INFO] [1796157673.302906078] [sketch_pf]: PF update 780: (-0.24, 3.63, -79 deg), spread 0.08 m, Neff 576
+[INFO] [1796157679.772108909] [sketch_pf]: PF update 800: (-0.25, 2.24, -89 deg), spread 0.08 m, Neff 547
+[INFO] [1796157686.466468974] [sketch_pf]: PF update 820: (-0.15, 0.82, -90 deg), spread 0.09 m, Neff 525
+[INFO] [1796157692.810566791] [sketch_pf]: PF update 840: (-0.31, -0.55, -98 deg), spread 0.08 m, Neff 431
+[INFO] [1796157699.520465127] [sketch_pf]: PF update 860: (-0.57, -1.88, -91 deg), spread 0.11 m, Neff 590
+[INFO] [1796157706.228558700] [sketch_pf]: PF update 880: (-0.71, -3.07, -90 deg), spread 0.08 m, Neff 558
+[INFO] [1796157712.034929044] [sketch_pf]: PF update 900: (-1.35, -3.80, -142 deg), spread 0.07 m, Neff 283
+[INFO] [1796157717.637613352] [sketch_pf]: PF update 920: (-2.39, -3.60, 157 deg), spread 0.05 m, Neff 401
+[INFO] [1796157725.346363641] [sketch_pf]: PF update 940: (-3.46, -3.18, -174 deg), spread 0.06 m, Neff 463
+[INFO] [1796157729.589891685] [sketch_pf]: PF update 960: (-3.38, -3.12, -76 deg), spread 0.04 m, Neff 436
+[INFO] [1796157734.523275362] [sketch_pf]: PF update 980: (-2.84, -3.13, -3 deg), spread 0.05 m, Neff 507
+[INFO] [1796157741.220530070] [sketch_pf]: PF update 1000: (-1.45, -3.12, -6 deg), spread 0.08 m, Neff 339
+[INFO] [1796157746.654418862] [sketch_pf]: PF update 1020: (-0.61, -2.81, 44 deg), spread 0.10 m, Neff 401
+[INFO] [1796157752.366692922] [sketch_pf]: PF update 1040: (-0.50, -1.67, 85 deg), spread 0.10 m, Neff 276
+[INFO] [1796157759.174871864] [sketch_pf]: PF update 1060: (-0.39, -0.27, 81 deg), spread 0.10 m, Neff 349
+[INFO] [1796157765.812812710] [sketch_pf]: PF update 1080: (0.07, 0.95, 74 deg), spread 0.13 m, Neff 486
+[INFO] [1796157772.148186458] [sketch_pf]: PF update 1100: (0.19, 2.15, 90 deg), spread 0.10 m, Neff 369
+[INFO] [1796157778.549112793] [sketch_pf]: PF update 1120: (-0.16, 3.49, 100 deg), spread 0.12 m, Neff 523
+[INFO] [1796157784.616149924] [sketch_pf]: PF update 1140: (-0.42, 4.60, 114 deg), spread 0.14 m, Neff 308
+[INFO] [1796157790.500523277] [sketch_pf]: PF update 1160: (-1.21, 5.03, 153 deg), spread 0.14 m, Neff 308
+[INFO] [1796157796.298272241] [sketch_pf]: PF update 1180: (-2.45, 5.21, -168 deg), spread 0.15 m, Neff 342
+[INFO] [1796157802.852851922] [sketch_pf]: PF update 1200: (-3.63, 4.97, -179 deg), spread 0.13 m, Neff 515
+Traceback (most recent call last):
+  File "/home/yug/robo_project_ws_merged/install/robo_project/lib/robo_project/sketch_pf_node", line 33, in <module>
+    sys.exit(load_entry_point('robo-project==0.1.0', 'console_scripts', 'sketch_pf_node')())
+  File "/home/yug/robo_project_ws_merged/install/robo_project/lib/python3.10/site-packages/robo_project/localization/sketch_pf_node.py", line 472, in main
+    rclpy.spin(node)
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/__init__.py", line 229, in spin
+    executor.spin_once()
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 812, in spin_once
+    self._spin_once_impl(timeout_sec)
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 801, in _spin_once_impl
+    handler, entity, node = self.wait_for_ready_callbacks(timeout_sec=timeout_sec)
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 784, in wait_for_ready_callbacks
+    return next(self._cb_iter)
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 685, in _wait_for_ready_callbacks
+    raise ExternalShutdownException()
+rclpy.executors.ExternalShutdownException
+[ros2run]: Process exited with failure 1

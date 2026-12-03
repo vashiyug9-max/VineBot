@@ -102,10 +102,9 @@ def generate_launch_description():
     )
 
     joy = Node(package="joy", executable="joy_node", condition=IfCondition(joystick))
-    ps4 = Node(package="ps4_ros2", executable="ps4_ros2", output="screen", condition=IfCondition(joystick),
-               parameters=[{"pub_topic": "/cmd_vel_joy_raw"}])
     gate = Node(package="vinebot_bringup", executable="joy_gate", output="screen", condition=IfCondition(joystick),
                 parameters=[{"enable_button": ParameterValue(LaunchConfiguration("enable_button"), value_type=int)}])
 
     return LaunchDescription(args + [control_node, robot_controller, after_controller, robot_state_publisher,
-                                     joint_state_publisher, twist_mux, joy, ps4, gate])
+                                     joint_state_publisher, twist_mux, joy, gate])
+

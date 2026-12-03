@@ -1,0 +1,31 @@
+# Copy this file to <name>.yaml for a new hand-drawn map, then check it:
+#   python3 -m robo_project.common.sketch_map src/robo_project/config/sketches/<name>.yaml --preview /tmp/p.png
+# and use it:  ros2 run robo_project runner_node --ros-args -p sketch_map:=<name>
+#              (or: ros2 launch vinebot_bringup autonomy.launch.py sketch_map:=<name>)
+
+image: my_sketch.jpg          # photo of the drawing: in src/resources/, next to this file, or an absolute path
+
+# --- REAL SIZE: give exactly ONE of the four options -----------------------------------------------------
+room_width_m: 10.0            # 1) inner width of the drawn room, wall to wall, left-right in the photo (metres)
+# room_height_m: 10.0         #    (optional, only if the drawing's height has a different scale than its width)
+# image_width_m: 20.0         # 2) real width covered by the whole photo (after perspective correction)
+# scale_points: [[812, 1440], [3051, 1452]]   # 3) two pixels in the ORIGINAL photo (e.g. both ends of one wall,
+# scale_distance_m: 9.4                       #    read them in any image viewer) and their real distance
+# scale_ratio: 500            # 4) the drawing's scale, here 1:500 (1 cm on paper = 5 m); needs paper_corners
+
+resolution: auto              # m per map cell. auto: 0.02 m for small rooms, coarser for big ones (<= max_cells)
+max_cells: 800
+threshold: auto               # grey level 0-255 between pen and paper; auto = Otsu (works for most photos)
+paper_corners: auto           # auto = find the sheet in the photo and remove the perspective (photo taken at an
+                              # angle); none = use the photo as it is; or 4 corners [[x, y], ...] in the photo
+paper_size_mm: [210, 297]     # A4
+crop: true                    # cut the map to the drawn room plus crop_margin_m
+crop_margin_m: 1.0
+close_gaps_px: 9              # closes gaps between pen strokes (on the 1024-px working image)
+work_size_px: 1024
+
+# Drawing rules for good localization:
+#  - outer walls closed; doorways between rooms left open (only the largest connected free area is kept)
+#  - draw what the LiDAR sees at 0.5-2 m height: walls, pillars, big cabinets; not chairs or tables
+#  - draw something that breaks the symmetry (doors, pillars, a corner): in a plain rectangle, a robot standing
+#    still cannot tell which of the matching places it is in
