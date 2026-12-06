@@ -107,8 +107,9 @@ class MotionPlanner(Node):
         self.robot_y = None
         self.create_subscription(Odometry, '/odom', self.odom_callback, 10)
 
-        self.goal_x = GOAL_X
-        self.goal_y = GOAL_Y
+        # start-up goal: parameters goal_x / goal_y (default GOAL_X / GOAL_Y); RViz "2D Goal Pose" replaces it
+        self.goal_x = float(self.declare_parameter('goal_x', GOAL_X).value)
+        self.goal_y = float(self.declare_parameter('goal_y', GOAL_Y).value)
         self.create_subscription(PoseStamped, '/goal_pose', self.goal_callback, 10)
 
         self.blocked_points = []
@@ -135,7 +136,7 @@ class MotionPlanner(Node):
         self.create_timer(2.0, self.republish_path)
 
         self.get_logger().info("motion_planner started. Waiting for /map and /odom...")
-        self.get_logger().info(f"Goal: x={GOAL_X}m, y={GOAL_Y}m")
+        self.get_logger().info(f"Goal: x={self.goal_x}m, y={self.goal_y}m")
 
     def _build_goal_msg(self):
         msg = PoseStamped()

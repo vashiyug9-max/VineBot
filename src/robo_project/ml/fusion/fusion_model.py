@@ -73,19 +73,22 @@ class FusionOccNet(nn.Module):
 
 # ── input preparation shared by training, evaluation and the ROS node ────────
 
-# Checkpoints in <workspace>/runs, best first:
+# Checkpoints in <workspace>/runs, best first (run folder, file):
+#   vinebot_v3           VineBot V3 U-Net trained on REAL VineBot recordings (cameras + LiDAR + depth), 3 m grid;
+#                        the default for the real robot (runs/vinebot_v3/README.txt)
 #   fusion_mid360_e3.0   measured rig + realistic Livox Mid-360 at the front mount (sim/lidar_sim.py), 3 m grid
 #   fusion_real_rig_e3.0 measured cameras, LiDAR simulated as a flat 2D scan at the robot centre, 3 m grid
 #   fusion_full_e1.2     original model (placeholder rig at 1.0 m, 1.2 m grid)
-DEFAULT_MODELS = ("fusion_mid360_e3.0", "fusion_real_rig_e3.0", "fusion_full_e1.2")
+DEFAULT_MODELS = (("vinebot_v3", "vinebot_v3.pt"), ("fusion_mid360_e3.0", "best.pt"),
+                  ("fusion_real_rig_e3.0", "best.pt"), ("fusion_full_e1.2", "best.pt"))
 
 
 def default_fusion_model() -> str:
     """The best trained checkpoint found in the workspace (see DEFAULT_MODELS), or ''."""
     from pathlib import Path
-    for run in DEFAULT_MODELS:
+    for run, name in DEFAULT_MODELS:
         for parent in Path(__file__).resolve().parents:
-            cand = parent / "runs" / run / "best.pt"
+            cand = parent / "runs" / run / name
             if cand.exists():
                 return str(cand)
     return ""
@@ -180,7 +183,15 @@ def target_classes(label: np.ndarray) -> np.ndarray:
 def load_fusion_net(path: str):
     """Checkpoint -> (FusionOccNet with the right number of outputs, config)."""
     if torch.load(path, map_location="cpu", weights_only=True)["config"].get("data") == "vinebot":
-        # trained on real VineBot recordings: its folder (runs/vinebot_v3) must be on PYTHONPATH (README there)
+        # trained on real VineBot recordings: vinebot_loader.py sits next to the checkpoint (runs/vinebot_v3);
+        # put that folder first on the import path so no PYTHONPATH export is needed (README there)
+        import sys
+        from pathlib import Path
+        folder = str(Path(path).resolve().parent)
+        if (Path(folder) / "vinebot_loader.py").exists():
+            if folder in sys.path:
+                sys.path.remove(folder)
+            sys.path.insert(0, folder)
         from vinebot_loader import load_vinebot_net
         return load_vinebot_net(path)
     ckpt = torch.load(path, map_location="cpu", weights_only=False)

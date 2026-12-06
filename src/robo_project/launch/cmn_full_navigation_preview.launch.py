@@ -87,7 +87,7 @@ def generate_launch_description():
         arg('start_habitat', 'false', 'Start CPU-GL Habitat from ROS-capable conda Python'),
         arg('habitat_python', '/home/jd1152/miniconda3/envs/habitat_ros310_np1/bin/python'),
         arg('start_fusion', 'false', 'Start Fusion ML (only if not already running)'),
-        arg('model_path', '/home/jd1152/robotics_project/robo_project_ws/runs/fusion_mid360_e3.0/best.pt'),
+        arg('model_path', ''),   # '' = workspace default model (runs/vinebot_v3)
         arg('rig', '/home/jd1152/robotics_project/robo_project_ws/src/robo_project/config/vinebot_rig.yaml'),
         arg('evaluate_gt', 'true', 'Simulation-only GT reporting, never localization input'),
         arg('enable_motion', 'false',

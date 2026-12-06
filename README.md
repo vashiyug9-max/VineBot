@@ -8,6 +8,14 @@ the robot. What the model and the LiDAR see overrides the sketch (the drawing ca
 **How to build, run, test, record, analyse and retrain:**
 [`src/robo_project/terminal commands`](src/robo_project/terminal%20commands)
 
+**ML model weights are not in git.** The default model (VineBot V3, `runs/vinebot_v3/vinebot_v3.pt`, 81 MB)
+is a download from the release [vinebot-v3](https://github.com/vashiyug9-max/yug/releases/tag/vinebot-v3):
+
+```bash
+wget -O runs/vinebot_v3/vinebot_v3.pt https://github.com/vashiyug9-max/yug/releases/download/vinebot-v3/vinebot_v3.pt
+```
+(details and checksum: `runs/vinebot_v3/DOWNLOAD_MODEL.txt`)
+
 ## Robot and sensors (`src/robo_project/config/vinebot_rig.yaml`)
 - Robot 1.15 m x 0.60 m, rubber tracks (skid steering).
 - Front RealSense D455 (RGB-D) at 0.31 m, 0.18 m behind the front edge; left / right / back RGB cameras

@@ -28,11 +28,12 @@ global_mode:=drive = the old search that needs ~1 m of joystick driving. Known s
 init_x:=.. init_y:=.. init_yaw:=.., or "2D Pose Estimate" in RViz (/initialpose) at any time.
 Map: sketch_map:=<name> = src/robo_project/config/sketches/<name>.yaml (real size of the drawing).
 """
+import os
 from launch import LaunchDescription
 from ament_index_python.packages import PackageNotFoundError, get_package_share_directory
 from launch.actions import DeclareLaunchArgument, ExecuteProcess, LogInfo
 from launch.conditions import IfCondition
-from launch.substitutions import LaunchConfiguration, PathJoinSubstitution, PythonExpression
+from launch.substitutions import EnvironmentVariable, LaunchConfiguration, PathJoinSubstitution, PythonExpression
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
 from launch_ros.substitutions import FindPackageShare
@@ -69,6 +70,10 @@ def generate_launch_description():
         DeclareLaunchArgument("back_rgb", default_value="/camera/back/image_raw"),
         DeclareLaunchArgument("lidar_topic", default_value="/livox/lidar"),
         DeclareLaunchArgument("sync_tolerance", default_value="0.1", description="s, sensor stamp matching"),
+        # VineBot V3 obstacle model (runs/vinebot_v3/README.txt). Its folder is put on the fusion node's PYTHONPATH
+        # so vinebot_loader imports without an export. Pass model_path:=... to use another checkpoint.
+        DeclareLaunchArgument("vinebot_dir", default_value=os.path.expanduser("~/robo_project_ws_merged/runs/vinebot_v3")),
+        DeclareLaunchArgument("model_path", default_value=PathJoinSubstitution([LaunchConfiguration("vinebot_dir"), "vinebot_v3.pt"])),
         DeclareLaunchArgument("python", default_value="python3",
                               description="interpreter for motion_planner (needs numba, e.g. the conda env)"),
     ]
@@ -127,7 +132,10 @@ def generate_launch_description():
                   # lidar_map False: after the start (raw LiDAR, stationary localizer) the obstacle map comes ONLY
                   # from the ML predictions - the raw LiDAR is used solely as an input to the ML model
                   parameters=[{"sync_tolerance": ParameterValue(L("sync_tolerance"), value_type=float),
-                               "forget_s": 20.0, "lidar_map": False}],
+                               "forget_s": 20.0, "lidar_map": False,
+                               "model_path": ParameterValue(L("model_path"), value_type=str),
+                               "use_depth": True}],
+                  additional_env={"PYTHONPATH": [L("vinebot_dir"), ":", EnvironmentVariable("PYTHONPATH", default_value="")]},
                   remappings=[to_loc,
                               ("/camera/front/image_raw", L("front_rgb")),
                               ("/camera/front/depth/image_raw", L("front_depth")),
