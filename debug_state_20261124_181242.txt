@@ -1,0 +1,92 @@
+=== node list ===
+WARNING: Be aware that there are nodes in the graph that share an exact name, which can have unintended side effects.
+/controller_manager
+/joint_state_broadcaster
+/joint_state_publisher
+/joint_state_publisher
+/joy_gate
+/joy_gate
+/joy_node
+/joy_node
+/joy_node
+/joy_node
+/motion_confirm
+/ps4_ros2
+/ps4_ros2
+/ps4_ros2
+/robot_state_publisher
+/robot_state_publisher
+/roboteq_controller
+/rviz
+/transform_listener_impl_5998a3ba41f0
+/twist_mux
+/twist_mux
+/wheel_imu_odom
+=== topics ===
+/clicked_point [geometry_msgs/msg/PointStamped]
+/cmd_vel [geometry_msgs/msg/Twist]
+/cmd_vel_confirmed [geometry_msgs/msg/Twist]
+/cmd_vel_joy [geometry_msgs/msg/Twist]
+/cmd_vel_joy_raw [geometry_msgs/msg/Twist]
+/diagnostics [diagnostic_msgs/msg/DiagnosticArray]
+/dynamic_joint_states [control_msgs/msg/DynamicJointState]
+/emergency [std_msgs/msg/Bool]
+/fusion/local_grid [nav_msgs/msg/OccupancyGrid]
+/fusion/local_grid_updates [map_msgs/msg/OccupancyGridUpdate]
+/fusion/obstacle_map [nav_msgs/msg/OccupancyGrid]
+/fusion/obstacle_map_updates [map_msgs/msg/OccupancyGridUpdate]
+/goal_pose [geometry_msgs/msg/PoseStamped]
+/imu/data [sensor_msgs/msg/Imu]
+/initialpose [geometry_msgs/msg/PoseWithCovarianceStamped]
+/joint_state_broadcaster/transition_event [lifecycle_msgs/msg/TransitionEvent]
+/joint_states [sensor_msgs/msg/JointState]
+/joy [sensor_msgs/msg/Joy]
+/joy/set_feedback [sensor_msgs/msg/JoyFeedback]
+/livox/lidar [sensor_msgs/msg/PointCloud2]
+/localization/particles [geometry_msgs/msg/PoseArray]
+/localization/pose [geometry_msgs/msg/PoseWithCovarianceStamped]
+/map [nav_msgs/msg/OccupancyGrid]
+/map_updates [map_msgs/msg/OccupancyGridUpdate]
+/motion_confirm [std_msgs/msg/Bool]
+/motion_planner_goal [geometry_msgs/msg/PoseStamped]
+/odometry/filtered [nav_msgs/msg/Odometry]
+/parameter_events [rcl_interfaces/msg/ParameterEvent]
+/planned_path [nav_msgs/msg/Path]
+/rig_markers [visualization_msgs/msg/MarkerArray]
+/robot_description [std_msgs/msg/String]
+/roboteq_controller/cmd_vel_unstamped [geometry_msgs/msg/Twist]
+/roboteq_controller/transition_event [lifecycle_msgs/msg/TransitionEvent]
+/rosout [rcl_interfaces/msg/Log]
+/runner_current_waypoint [geometry_msgs/msg/PoseStamped]
+/tf [tf2_msgs/msg/TFMessage]
+/tf_static [tf2_msgs/msg/TFMessage]
+/wheel_odom [nav_msgs/msg/Odometry]
+=== estimator params ===
+  gyro_bias_s
+  imu_timeout
+  imu_topic
+  imu_yaw_sign
+  out_topic
+  use_sim_time
+  wheel_topic
+String value is: /imu/data
+Double value is: 1.0
+=== processes ===
+  20809 /usr/bin/python3 -c from ros2cli.daemon.daemonize import main; main() --name ros2-daemon --ros-domain-id 0 --rmw-implementation rmw_fastrtps_cpp
+  25719 /usr/bin/python3 /opt/ros/humble/bin/ros2 launch vinebot_bringup real_robot.launch.py
+  25730 /opt/ros/humble/lib/twist_mux/twist_mux --ros-args --params-file /home/hk/robo_project_ws/install/vinebot_bringup/share/vinebot_bringup/config/twist_mux.yaml --params-file /tmp/launch_params_d37m2h1o -r cmd_vel_out:=/roboteq_controller/cmd_vel_unstamped
+  25734 /home/hk/robo_project_ws/install/ps4_ros2/lib/ps4_ros2/ps4_ros2 --ros-args --params-file /tmp/launch_params_9000rxfb
+  25736 /usr/bin/python3 /home/hk/robo_project_ws/install/vinebot_bringup/lib/vinebot_bringup/joy_gate --ros-args --params-file /tmp/launch_params_jgq1onmc
+  25931 /usr/bin/python3 /opt/ros/humble/bin/ros2 run joy joy_node
+  25997 /usr/bin/python3 /opt/ros/humble/bin/ros2 run ps4_ros2 ps4_ros2
+  25998 /home/hk/robo_project_ws/install/ps4_ros2/lib/ps4_ros2/ps4_ros2
+  26134 /usr/bin/python3 /opt/ros/humble/bin/ros2 run vinebot_bringup motion_confirm
+  26135 /usr/bin/python3 /home/hk/robo_project_ws/install/vinebot_bringup/lib/vinebot_bringup/motion_confirm
+  26361 /usr/bin/python3 /opt/ros/humble/bin/ros2 launch vinebot_bringup real_robot.launch.py odom_topic:=/wheel_odom
+  26364 /opt/ros/humble/lib/controller_manager/ros2_control_node --ros-args --params-file /tmp/launch_params_t06ljncg --params-file /home/hk/robo_project_ws/install/roboteq/share/roboteq/config/control.yaml -r /roboteq_controller/odom:=/wheel_odom
+  26372 /opt/ros/humble/lib/twist_mux/twist_mux --ros-args --params-file /home/hk/robo_project_ws/install/vinebot_bringup/share/vinebot_bringup/config/twist_mux.yaml --params-file /tmp/launch_params_wz5qxwdp -r cmd_vel_out:=/roboteq_controller/cmd_vel_unstamped
+  26376 /home/hk/robo_project_ws/install/ps4_ros2/lib/ps4_ros2/ps4_ros2 --ros-args --params-file /tmp/launch_params_7y94mh6c
+  26378 /usr/bin/python3 /home/hk/robo_project_ws/install/vinebot_bringup/lib/vinebot_bringup/joy_gate --ros-args --params-file /tmp/launch_params_f3dopf0f
+  26556 rviz2 -d src/vinebot_description/config/display_vinebot.rviz
+  28048 /usr/bin/python3 /opt/ros/humble/bin/ros2 run vinebot_bringup wheel_imu_odom --ros-args -p imu_topic:=/imu/data -p imu_yaw_sign:=1.0
+  28049 /usr/bin/python3 /home/hk/robo_project_ws/install/vinebot_bringup/lib/vinebot_bringup/wheel_imu_odom --ros-args -p imu_topic:=/imu/data -p imu_yaw_sign:=1.0

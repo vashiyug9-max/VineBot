@@ -1,0 +1,15 @@
+# IMR lab 8 sketch with its REAL size, measured against the Habitat scene IMR_lab8.glb
+# (localization/tools/calibrate_sketch_to_sim.py, 60 LiDAR views, 2026-11-27):
+#   the old 0.02 m/pixel map (imr_lab8.yaml) is 26.6 % too small in x and 18.2 % too small in y;
+#   matching score 0.34 -> 0.71 with these values; remaining rotation -0.1 deg (ignored).
+# Check on the REAL lab once with a tape measure: the drawn room's inner width should then be correct.
+image: sketch_map_imr_lab8.jpeg
+image_width_m: 19.449       # whole working image (768 x 1024 px): 2.53 cm per px in x
+image_height_m: 24.213      #                                      2.36 cm per px in y
+resolution: 0.02
+threshold: 150
+paper_corners: none
+crop: false
+close_gaps_px: 9
+work_size_px: 1024
+shift_m: [-0.461, -0.288]   # map centre in the 'map' (= simulation world) frame

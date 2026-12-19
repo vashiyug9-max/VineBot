@@ -12,6 +12,9 @@ Confirm gate: the robot drives autonomously only after a human says yes - for EV
        /motion_confirm           std_msgs/Bool - answer from another terminal / tool instead of typing
                                  (true = go to this waypoint, false = stop):
                                  ros2 topic pub --once /motion_confirm std_msgs/msg/Bool "{data: true}"
+       /localization/move_request  std_msgs/String from stationary_localizer (active_looks): a small move it
+                                 needs between two looks (e.g. "drive 0.15 m forward"); "" = move finished.
+                                 Asked like a waypoint (y / s); there is no pose yet, so no waypoint either.
   out: /cmd_vel_confirmed        speeds that may reach the motors (twist_mux "navigation" input on the real
                                  robot; in the simulation remap the bridge: -r /cmd_vel:=/cmd_vel_confirmed)
 
@@ -25,6 +28,9 @@ Behaviour
       anything else: stay where you are
   - Re-plans (ML obstacle updates) that move a waypoint by less than same_wp_m (0.30 m) keep its approval;
     a waypoint further away is asked again. A new goal clears all approvals.
+  - Localization moves (stationary_localizer, active_looks): "LOCALIZATION MOVE - robot held: drive 0.15 m
+    forward ... Move? [y/N]". y lets /cmd_vel through for THIS move only, until the localizer reports it done;
+    s refuses / stops it (the localizer then goes on with the looks it has).
 The joystick (L1) and the PS4 O button work as before: twist_mux gives them priority over this input.
 """
 import math
@@ -35,7 +41,8 @@ import rclpy
 from geometry_msgs.msg import PoseStamped, Twist
 from nav_msgs.msg import Odometry, Path
 from rclpy.node import Node
-from std_msgs.msg import Bool
+from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
+from std_msgs.msg import Bool, String
 
 
 def yaw_of(q) -> float:
@@ -66,7 +73,11 @@ class MotionConfirm(Node):
         self.approved = []               # approved waypoints of this goal
         self.approve_all = False
         self.asked = None                # waypoint the open question is about
+        self.loc_req = None              # open localization move request (text), None = none
+        self.loc_ok = False              # that request was approved (y)
         self.pub = self.create_publisher(Twist, out_topic, 10)
+        latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL, reliability=ReliabilityPolicy.RELIABLE)
+        self.create_subscription(String, "/localization/move_request", self.on_move_request, latched)
         self.create_subscription(Twist, "/cmd_vel", self.on_cmd, 10)
         self.create_subscription(PoseStamped, "/runner_current_waypoint", self.on_waypoint, 10)
         self.create_subscription(Path, "/planned_path", self.on_path, 10)
@@ -131,9 +142,23 @@ class MotionConfirm(Node):
             if self.tty:
                 print("Move to this waypoint? [y/N]  (a = all waypoints of this goal, s = stop): ", end="", flush=True)
 
+    def on_move_request(self, msg: String):
+        """Localization move from stationary_localizer: ask it like a waypoint; "" = the move is over."""
+        text = msg.data.strip()
+        with self.lock:
+            if text == (self.loc_req or ""):
+                return
+            self.loc_req, self.loc_ok = (text or None), False
+        if not text:
+            self.get_logger().info("Localization move finished - robot held again.")
+            return
+        self.get_logger().warn(f"LOCALIZATION MOVE - robot held: {text}")
+        if self.tty:
+            print("Make this localization move? [y/N]  (s = refuse / stop): ", end="", flush=True)
+
     def on_cmd(self, msg: Twist):
         with self.lock:
-            ok = self.wp is not None and self.is_approved(self.wp)
+            ok = (self.loc_req is not None and self.loc_ok) or (self.wp is not None and self.is_approved(self.wp))
         self.pub.publish(msg if ok else Twist())      # not approved: active stop
 
     def on_answer_msg(self, msg: Bool):
@@ -153,7 +178,13 @@ class MotionConfirm(Node):
     def answer(self, a: str):
         with self.lock:
             wp = self.asked or self.wp
-            if a in ("y", "yes"):
+            if self.loc_req is not None and not self.loc_ok and a in ("y", "yes", "a", "all"):
+                self.loc_ok = True                   # an open localization move is answered first
+                text = f"APPROVED localization move: {self.loc_req}"
+            elif self.loc_req is not None and a in ("s", "stop"):
+                self.loc_ok = False
+                text = f"REFUSED / STOPPED localization move: {self.loc_req}"
+            elif a in ("y", "yes"):
                 if wp is None:
                     text = "Nothing to approve yet (no waypoint)."
                 else:

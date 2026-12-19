@@ -2,7 +2,7 @@
 Real VineBot bringup: motors (Roboteq via ros2_control), PS4 joystick and who-drives logic.
 
   ros2 launch vinebot_bringup real_robot.launch.py                      # motors + joystick
-  ros2 launch vinebot_bringup real_robot.launch.py joystick:=false      # motors only
+  ros2 launch vinebot_bringup real_robot.launch.py joystick:=true      # motors only
   ros2 launch vinebot_bringup real_robot.launch.py use_mock_hardware:=true   # no robot attached
 
 What runs

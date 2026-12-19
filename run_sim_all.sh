@@ -10,14 +10,17 @@
 #   ./run_sim_all.sh pick            # RViz + map FIRST: click the spawn (2D Pose Estimate) and the goal (2D Goal
 #                                    #   Pose), or type them in the 0_pick tab; then the simulator, ML, localization
 #                                    #   and planner start and loc_check.py compares the result with your spawn
-#   MODEL=~/robo_project_ws_merged/runs/fusion_mid360_e3.0/best.pt ./run_sim_all.sh   # another ML checkpoint
-#                                    # (default without MODEL: VineBot V3, runs/vinebot_v3/vinebot_v3.pt)
+#   MODEL=~/robo_project_ws_merged/runs/vinebot_v3/vinebot_v3.pt ./run_sim_all.sh   # another ML checkpoint
+#                                    # (its folder is put on PYTHONPATH, e.g. for the VineBot V3 loader)
 #
 # Stop everything: close the window, or ./run_sim_all.sh stop
 WS="$(cd "$(dirname "$0")" && pwd)"
 PY=/home/yug/miniconda3/envs/habitat/bin/python
 LOG="$WS/logs/sim_run"
-SKETCH=imr_lab8_calibrated
+# SKETCH=imr_lab8_paper_old ./run_sim_all.sh : the sketch lined up with the Habitat scene (imr_lab8_calibrated is now
+# the NEW real-room drawing v2 of 2026-12-08). Comparison models (2026-12-11, temporary):
+#   SKETCH=imr_lab8_paper_old VINEBOT_COMPARE=4a MODEL=$HOME/robo_project_ws_merged/runs/vinebot_compare/C1_cameras_only.pt ./run_sim_all.sh
+SKETCH=${SKETCH:-imr_lab8_calibrated}
 read -r SX SY SYAW <<< "${START:--4.1 4.9 0.0}"
 read -r GX GY <<< "${GOAL:-0.0 0.0}"
 for v in SX SY SYAW GX GY; do printf -v $v "%.3f" "${!v}"; done   # ROS wants 3.000, not 3
@@ -34,7 +37,7 @@ COMPASS="-p compass_topic:=/compass"
 
 tab() {   # title, command: one gnome-terminal call per tab (the first opens the window); SKIP="names" skips tabs
   [[ " $SKIP " == *" $1 "* ]] && return
-  local first="--tab"; [ -z "$OPENED" ] && first="--window --title=VineBot-sim" && OPENED=1
+  local first="--tab"; [ -z "$OPENED" ] && first="--window --title=VineBot-sim${VINEBOT_COMPARE:+-model-$VINEBOT_COMPARE}" && OPENED=1
   gnome-terminal $first --title="$1" -- bash -c "$SETUP; echo '== $1'; $2 2>&1 | tee $LOG/$1.log; echo; echo '[$1 ended - Enter to close]'; read"
   sleep 0.5
 }
@@ -58,6 +61,7 @@ tab 5_runner_map "sleep 10; $PY -m robo_project.ros.runner_node --ros-args -p sk
 ML_ARGS=""; ML_ENV=""
 if [ -n "$MODEL" ]; then
   ML_ARGS="-p model_path:=$MODEL"; ML_ENV="export PYTHONPATH=\$PYTHONPATH:$(dirname "$MODEL"); "
+  [ -n "$VINEBOT_COMPARE" ] && ML_ENV="${ML_ENV}export VINEBOT_COMPARE=$VINEBOT_COMPARE; "
 fi
 # lidar_map:=false - raw LiDAR only for the start (tab 8); navigation uses only the ML predictions
 tab 6_ml_fusion "sleep 10; $ML_ENV$PY -m robo_project.ml.fusion.fusion_obstacle_node --ros-args -r /odom:=/localization/odom -p lidar_map:=false $ML_ARGS"

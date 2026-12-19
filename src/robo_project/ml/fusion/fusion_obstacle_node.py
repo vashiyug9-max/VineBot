@@ -46,11 +46,12 @@ from collections import deque
 import numpy as np
 import rclpy
 from nav_msgs.msg import OccupancyGrid, Odometry
-from std_msgs.msg import Int8MultiArray, MultiArrayDimension
+from std_msgs.msg import Empty, Int8MultiArray, MultiArrayDimension
+from geometry_msgs.msg import PoseWithCovarianceStamped
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import Image, PointCloud2
-from sensor_msgs_py.point_cloud2 import read_points_numpy
+from sensor_msgs_py.point_cloud2 import read_points
 
 from robo_project.ml.fusion.fusion_model import FusionInputs, FusionPredictor, default_fusion_model, to_occupancy
 from robo_project.ml.fusion.visibility import Visibility, body_half, sensor_views
@@ -109,6 +110,11 @@ class FusionObstacleNode(Node):
         p("lidar_hit", 2.0)
         p("lidar_free", 0.7)
         p("lidar_free_max_height", 0.25)
+        # body_filter_m: LiDAR points inside the robot's footprint (rig robot length x width) + this margin are the
+        # robot itself at ANY height and are removed before the ML input is built (0 = off). drop_self_hits keeps
+        # everything above LiDAR height + 0.10 m and V3's self_mask was measured on 2026-11-30; laptop, mast, e-stop
+        # box and cables mounted since then became phantom obstacles next to the robot (paths started backwards).
+        p("body_filter_m", 0.10)
         g = lambda n: self.get_parameter(n).value
 
         path = str(g("model_path")) or default_fusion_model()
@@ -180,6 +186,9 @@ class FusionObstacleNode(Node):
                                  lambda m: setattr(self, "cloud", (stamp_ns(m.header.stamp), m)), qos_profile_sensor_data)
         self.create_subscription(Odometry, "/odom", self.odom_cb, 50)
         self.create_subscription(OccupancyGrid, "/map", self.map_cb, 10)
+        # 2026-12-08: after a pose correction (or 2D Pose Estimate) the obstacles already in the map sit at wrong places
+        self.create_subscription(Empty, "/localization/pose_corrected", self.clear_map_cb, 2)
+        self.create_subscription(PoseWithCovarianceStamped, "/initialpose", self.clear_map_cb, 2)
 
         self.grid_pub = self.create_publisher(OccupancyGrid, "/fusion/local_grid", 2)
         self.occ_pub = self.create_publisher(Int8MultiArray, "/fusion/local_occupancy", 2)
@@ -188,6 +197,9 @@ class FusionObstacleNode(Node):
         self.create_timer(1.0, self.heartbeat)
         self.forget_s = float(g("forget_s"))
         self.sync_tol_ns = int(float(g("sync_tolerance")) * 1e9)
+        rob = self.rig.get("robot", {"length": 1.15, "width": 0.60})
+        self.body_box = (float(rob["length"]) / 2 + float(g("body_filter_m")),
+                         float(rob["width"]) / 2 + float(g("body_filter_m"))) if float(g("body_filter_m")) > 0 else None
         if self.forget_s > 0:
             self.create_timer(1.0, self.forget)
         on = [k for k, v in self.use.items() if v]
@@ -198,6 +210,14 @@ class FusionObstacleNode(Node):
     def odom_cb(self, msg: Odometry):
         q = msg.pose.pose
         self.poses.append((stamp_ns(msg.header.stamp), q.position.x, q.position.y, yaw_of(q.orientation)))
+
+    def clear_map_cb(self, _msg):
+        if self.map_info is None:
+            return
+        self.logodds[:] = 0.0
+        self.state[:] = -1
+        self.get_logger().warn("Robot pose was corrected - obstacle map cleared")
+        self.publish_map()
 
     def map_cb(self, msg: OccupancyGrid):
         if self.map_info is not None:
@@ -247,7 +267,10 @@ class FusionObstacleNode(Node):
         lidar_grid = depth_grid = pts = None
         if self.use["lidar"] and self.cloud is not None and same(self.cloud[0]):
             cmsg = self.cloud[1]
-            pts = read_points_numpy(cmsg, field_names=("x", "y", "z"), skip_nans=True).astype(np.float64)
+            # read_points (not read_points_numpy): the real Livox cloud mixes field types (x/y/z/intensity
+            # float32, tag/line uint8, timestamp float64), which read_points_numpy refuses
+            s = read_points(cmsg, field_names=("x", "y", "z"), skip_nans=True)
+            pts = np.column_stack([s["x"], s["y"], s["z"]]).astype(np.float64)
             if cmsg.header.frame_id not in ("", "base_footprint"):
                 # real robot: the Livox driver publishes in the sensor's own frame (livox_frame);
                 # move the points to base_footprint with the measured mounting in vinebot_rig.yaml
@@ -262,6 +285,8 @@ class FusionObstacleNode(Node):
             if self.vinebot:
                 from vinebot_loader import drop_robot_parts
                 pts = drop_robot_parts(pts, self.rig)
+            if self.body_box is not None:              # the robot itself at any height (see body_filter_m)
+                pts = pts[~((np.abs(pts[:, 0]) <= self.body_box[0]) & (np.abs(pts[:, 1]) <= self.body_box[1]))]
             lidar_grid = self.inputs.lidar_grid(pts)
         if self.use["depth"] and self.depth is not None and same(self.depth[0]):
             if self.vinebot:

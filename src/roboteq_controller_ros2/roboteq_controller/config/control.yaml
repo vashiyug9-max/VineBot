@@ -30,7 +30,11 @@ roboteq_controller:
     estimate_velocity_from_position: false
 
     # Wheel separation and radius multipliers
-    wheel_separation: 1.5095 #0.775 #1.5095 # default: 1.0
+    # 0.775: checked 2026-12-07 with the encoders of a turn on the spot (0.63 m per track in opposite directions):
+    # 1.5095 gave 48 deg of a ~90 deg turn, 0.775 gives 92 deg. (was: 1.5095 #0.775 #1.5095)
+    # 0.830: 2026-12-10, two full turns each way measured with the LiDAR (0.775 reported 7 % too much turn,
+    # same left and right). logs/calib_2026-12-10
+    wheel_separation: 0.830 # default: 1.0
     wheel_radius: 0.35435 #0.335 #0.35435
     wheel_radius_multiplier: 0.95 #1.0    #0.95 # default: 1.0
 
@@ -41,10 +45,17 @@ roboteq_controller:
         has_velocity_limits:     true
         max_velocity:            0.2   # m/s
         has_acceleration_limits: true
-        max_acceleration:        0.1   # m/s^2
+        max_acceleration:        0.1   # m/s^2  (speed INCREASE: gentle forward start; also braking when backward)
+        # 2026-12-07: braking forward was limited to -0.1 m/s^2 too -> 0.20 m / 2 s more after every stop command.
+        # Speed DECREASE (braking forward, starting backward) now up to -0.5 m/s^2: ~0.04 m / 0.4 s.
+        min_acceleration:        -0.5  # m/s^2
     angular:
       z:
         has_velocity_limits:     true
         max_velocity:            0.4   # rad/s
         has_acceleration_limits: true
-        max_acceleration:        0.2   # rad/s^2
+        # 2026-12-07: was 0.2 rad/s^2 -> turns went on ~23 deg / 2 s after the stop command. The limiter is signed
+        # (a left turn brakes with min_, a right turn with max_), so both are raised for equal braking both ways:
+        # ~6 deg / 0.5 s. Turns also start faster (0.5 s to 0.4 rad/s). max_velocity unchanged.
+        max_acceleration:        0.8   # rad/s^2
+        min_acceleration:        -0.8  # rad/s^2

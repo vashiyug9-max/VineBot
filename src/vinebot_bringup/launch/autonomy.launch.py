@@ -60,6 +60,9 @@ def generate_launch_description():
         DeclareLaunchArgument("imu_topic", default_value="/imu/data"),
         DeclareLaunchArgument("imu_yaw_sign", default_value="1.0",
                               description="built-in odometry only: -1.0 if turning left gives a negative gyro z"),
+        DeclareLaunchArgument("gyro_frame", default_value="sensor_z",
+                              description="built-in odometry only: sensor_z (IMU lies flat) | world (turn rate about the "
+                                          "vertical from the IMU orientation - the real VineBot's BNO055 stands on its edge)"),
         DeclareLaunchArgument("odometry", default_value="builtin",
                               description="builtin (vinebot_bringup wheel_imu_odom, learns the gyro bias - tested best) | "
                                           "ekf (robot_localization) | auto (ekf if installed)"),
@@ -104,7 +107,8 @@ def generate_launch_description():
     builtin = Node(package="vinebot_bringup", executable="wheel_imu_odom", output="screen",
                    condition=IfCondition(use_builtin),
                    parameters=[{"imu_topic": L("imu_topic"),
-                                "imu_yaw_sign": ParameterValue(L("imu_yaw_sign"), value_type=float)}])
+                                "imu_yaw_sign": ParameterValue(L("imu_yaw_sign"), value_type=float),
+                                "gyro_frame": ParameterValue(L("gyro_frame"), value_type=str)}])
     note = LogInfo(condition=IfCondition(use_builtin),
                    msg="Odometry: built-in wheels + IMU fusion (wheel_imu_odom)"
                        + ("" if have_rl == "true" else " - robot_localization is not installed"))

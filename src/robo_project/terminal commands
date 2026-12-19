@@ -133,8 +133,7 @@ conda activate habitat
 cd ~/robo_project_ws_merged
 source /opt/ros/humble/setup.bash
 source install/setup.bash
-python3 -m robo_project.ml.fusion.fusion_obstacle_node --ros-args -r /odom:=/localization/odom -p lidar_map:=false
-# (no model_path: VineBot V3 is the default - log: "VineBot V3 U-Net (cameras + LiDAR + depth) loaded, safety layer ON")
+python3 -m robo_project.ml.fusion.fusion_obstacle_node --ros-args -r /odom:=/localization/odom -p lidar_map:=false -p model_path:=$HOME/robo_project_ws_merged/runs/fusion_mid360_e3.0/best.pt
 
 
 --------------------------------------------------------------------------------
@@ -229,7 +228,7 @@ cd ~/robo_project_ws_merged
 START="2.0 -3.5 1.57" ./run_sim_all.sh
 GOAL="-3.74 5.32" ./run_sim_all.sh
 START="1.0 2.0 3.14" GOAL="4.38 -3.89" ./run_sim_all.sh
-MODEL=$HOME/robo_project_ws_merged/runs/fusion_mid360_e3.0/best.pt ./run_sim_all.sh   # OLD sim-trained model, only to compare (default = VineBot V3)
+MODEL=$HOME/robo_project_ws_merged/runs/fusion_mid360_e3.0/best.pt ./run_sim_all.sh
 
 
 ================================================================================
@@ -623,8 +622,7 @@ PART 6 - TESTS AND RECORDING
 # About 10 minutes. Stop everything else first.
 
 cd ~/robo_project_ws_merged
-FUSION_EXTRA="-p lidar_map:=false" src/robo_project/sim/tools/run_regression.sh results/my_test "" loc_imu
-# (uses the default model, VineBot V3; add -p model_path:=.../runs/fusion_mid360_e3.0/best.pt inside FUSION_EXTRA for the old one)
+FUSION_EXTRA="-p lidar_map:=false -p model_path:=$HOME/robo_project_ws_merged/runs/fusion_mid360_e3.0/best.pt" src/robo_project/sim/tools/run_regression.sh results/my_test "" loc_imu
 
 
 --------------------------------------------------------------------------------

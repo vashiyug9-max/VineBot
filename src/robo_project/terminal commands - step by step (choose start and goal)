@@ -10,11 +10,6 @@ WHAT THIS DOES
   4. The robot is NOT told where it stands. It has to find out by itself.
   5. A check compares what the robot thinks with what you chose. If something is wrong, it says which part.
 
-ML MODEL: VineBot V3 (runs/vinebot_v3/vinebot_v3.pt) - trained on REAL VineBot recordings (cameras + LiDAR + depth).
-  It is the DEFAULT model of the workspace since 2026-12-06: every launch / node uses it unless model_path says
-  otherwise. No "export PYTHONPATH" is needed any more.
-  Tested 2026-12-06 with these steps: the robot drove to the goal without a collision.
-
 RULES
   - Use normal Ubuntu terminals: Ctrl+Alt+T opens one. Not the VS Code terminal.
   - One block = one NEW terminal. Copy the whole block, paste it (Ctrl+Shift+V), press Enter.
@@ -32,7 +27,7 @@ OVERVIEW (13 terminals)
    5  Wheel odometry
    6  Compass
    7  Robot model
-   8  ML model             VineBot V3 local occupancy grid (default model)
+   8  ML model             local occupancy grid
    9  Particle filter      tracks the position
   10  Start localization   finds where the robot stands (robot must stand still)
   11  Planner              path to YOUR goal
@@ -168,19 +163,11 @@ conda activate habitat
 cd ~/robo_project_ws_merged
 source /opt/ros/humble/setup.bash
 source install/setup.bash
-python3 -m robo_project.ml.fusion.fusion_obstacle_node --ros-args -r /odom:=/localization/odom -p lidar_map:=false
+python3 -m robo_project.ml.fusion.fusion_obstacle_node --ros-args -r /odom:=/localization/odom -p lidar_map:=false -p model_path:=$HOME/robo_project_ws_merged/runs/vinebot_v3/vinebot_v3.pt
 
-# No model_path needed: VineBot V3 is the default.
-# You see at once:
-#     VineBot V3 U-Net (cameras + LiDAR + depth) loaded, safety layer ON
-#     Fusion model .../runs/vinebot_v3/vinebot_v3.pt on ...
-#   (the warning "This checkpoint does not record its sensor rig" is normal for V3: ignore it)
 # WAIT until you see (about 30 s):
 #     ... predictions (0 with a sensor missing) ...
 # "0 with a sensor missing" = cameras, depth and LiDAR all arrive.
-#
-# Only to compare with the OLD simulation-trained model, add at the end of the command line:
-#     -p model_path:=$HOME/robo_project_ws_merged/runs/fusion_mid360_e3.0/best.pt
 
 
 ================================================================================
@@ -322,10 +309,6 @@ IF SOMETHING GOES WRONG
 # Terminal 3 does nothing after clicking       -> did you click the button (2D Pose Estimate / 2D Goal Pose) first?
 # Terminal 10 never says LOCALIZED            -> check terminals 1, 4 and 5 are running; the robot must not move.
 # Check says  nodes running - MISSING: X      -> terminal X stopped: look at its last lines for the error.
-# Terminal 8 does not say "VineBot V3 ... loaded" -> it loaded another model: check you did not add model_path,
-#                                                and that runs/vinebot_v3/vinebot_v3.pt exists.
-# "No module named vinebot_loader"           -> old build: in ~/robo_project_ws_merged run
-#                                                colcon build --packages-select robo_project vinebot_bringup
 # Check says  start pose found ... FAIL       -> localization picked the wrong place. Try a start with more walls
 #                                                around it, or see AMBIGUOUS in terminal 10.
 # RViz / terminal crashes with "GLIBC_PRIVATE" -> you used the VS Code terminal: use Ctrl+Alt+T.

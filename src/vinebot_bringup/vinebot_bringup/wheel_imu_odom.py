@@ -15,7 +15,13 @@ If the IMU stops (> imu_timeout s) it falls back to the wheel heading and warns.
 Parameters: wheel_topic, imu_topic, out_topic, imu_timeout (0.3 s),
             imu_yaw_sign (1.0; -1.0 if the IMU is mounted upside down - check: turn left = positive),
             gyro_bias_s (2.0: the gyro bias is averaged while the robot stands still at start; afterwards it is
-            updated whenever the wheels report standstill for > 1 s - gyros drift with temperature).
+            updated whenever the wheels report standstill for > 1 s - gyros drift with temperature),
+            gyro_frame (sensor_z | world, default sensor_z):
+              sensor_z  turn rate = angular_velocity.z of the chip - right only if the IMU lies FLAT
+              world     turn rate = the gyro vector rotated with the IMU's own orientation (BNO055 fusion
+                        quaternion), its vertical component: the robot's turn however the chip is mounted. The
+                        real VineBot's BNO055 stands on its edge (roll ~93 deg): sensor_z saw ~5 deg of a ~90 deg
+                        turn. Needs a valid orientation in the Imu message (else it falls back to sensor_z).
 robot_localization's EKF cannot estimate a gyro bias, so this node is the default (odometry:=builtin).
 """
 import math
@@ -51,6 +57,11 @@ class WheelImuOdom(Node):
         self.imu_timeout = float(p("imu_timeout", 0.3).value)
         self.sign = float(p("imu_yaw_sign", 1.0).value)
         self.bias_s = float(p("gyro_bias_s", 2.0).value)
+        self.gyro_frame = str(p("gyro_frame", "sensor_z").value)
+        if self.gyro_frame not in ("sensor_z", "world"):
+            raise ValueError("gyro_frame must be 'sensor_z' or 'world'")
+        self.frame_warned = False
+        self.tilt_logged = False
         self.gyro = deque(maxlen=200)         # (t, integrated yaw, wz)
         self.bias, self.bias_samples, self.bias_t0 = 0.0, [], None
         self.prev = None                      # (t, wheel pose)
@@ -64,11 +75,34 @@ class WheelImuOdom(Node):
         self.pub = self.create_publisher(Odometry, out_topic, 50)
         self.create_subscription(Odometry, wheel_topic, self.on_wheel, 50)
         self.create_subscription(Imu, imu_topic, self.on_imu, qos_profile_sensor_data)
-        self.get_logger().info(f"Odometry: distance from {wheel_topic}, turn from {imu_topic} gyro -> {out_topic}")
+        self.get_logger().info(f"Odometry: distance from {wheel_topic}, turn from {imu_topic} gyro "
+                               f"({self.gyro_frame}) -> {out_topic}")
+
+    def yaw_rate(self, m: Imu) -> float:
+        """Turn rate about the vertical axis (rad/s, + = left), see gyro_frame."""
+        w = m.angular_velocity
+        if self.gyro_frame == "world":
+            q = m.orientation
+            n2 = q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w
+            if n2 > 0.5:                               # a real orientation (not the all-zero "unknown")
+                k = 1.0 / math.sqrt(n2)
+                x, y, z, qw = q.x * k, q.y * k, q.z * k, q.w * k
+                # 3rd row of the rotation matrix sensor -> world: world-vertical component of the gyro vector
+                r20, r21, r22 = 2 * (x * z - qw * y), 2 * (y * z + qw * x), 1 - 2 * (x * x + y * y)
+                if not self.tilt_logged:
+                    tilt = math.degrees(math.acos(max(-1.0, min(1.0, r22))))
+                    self.get_logger().info(f"gyro_frame world: the IMU's z axis is {tilt:.0f} deg from vertical; "
+                                           f"turn rate taken about the world vertical")
+                    self.tilt_logged = True
+                return self.sign * (r20 * w.x + r21 * w.y + r22 * w.z)
+            if not self.frame_warned:
+                self.get_logger().warn("gyro_frame world but the IMU sends no orientation - using angular_velocity.z")
+                self.frame_warned = True
+        return self.sign * w.z
 
     def on_imu(self, m: Imu):
         t = stamp_s(m.header)
-        wz = self.sign * m.angular_velocity.z
+        wz = self.yaw_rate(m)
         self.last_imu_wall = self.get_clock().now().nanoseconds * 1e-9
         if self.bias_t0 is None:
             self.bias_t0 = t

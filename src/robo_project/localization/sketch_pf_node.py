@@ -11,8 +11,16 @@ ML local occupancy grid (/fusion/local_grid). Continuous heading, no global sear
   global_mode:=drive (old): particles are spread over all free space of the sketch with random headings; drive
   the robot (joystick) - after >= conv_dist m the cloud converges to one pose ("LOCALIZED" in the log,
   /localization/status). Then the filter tracks as below.
-  Start pose known: parameters init_x / init_y / init_yaw, or "2D Pose Estimate" in RViz = /initialpose
-  (also overrides a running global search).
+  Start pose known (tests only): parameters init_x / init_y / init_yaw (all three; then global_init defaults to
+  false), or "2D Pose Estimate" in RViz = /initialpose (also overrides a running global search).
+  Without init_x / init_y / init_yaw the start pose is UNKNOWN (global_init defaults to true): there is no built-in
+  start position.
+
+  Never an old pose: /localization/global_pose is latched, so a filter that is (re)started later receives the
+  stationary localizer's LAST result - possibly from minutes ago, before the robot drove away. A global pose
+  stamped before this filter started is therefore NOT used: it is only logged as a reference, the localizer is
+  asked to look again (/localization/relocalize - keep the robot still) and the filter starts from that new
+  result (the log says how far it is from the old one). Until then no pose is published.
 
 Inputs
   /map                 runner_node's map (0.02 m/cell, origin and size from msg.info, ROS row order)
@@ -37,6 +45,7 @@ turns): -p noise_trans_per_m:=0.08 -p noise_rot_per_rad:=0.10 -p corr_rot_per_ra
 (heading errors then reach ~25 deg - an IMU is needed for safe autonomous driving).
 """
 import math
+import time
 from collections import deque
 
 import cv2
@@ -46,7 +55,7 @@ from geometry_msgs.msg import Pose, PoseArray, PoseWithCovarianceStamped
 from nav_msgs.msg import OccupancyGrid, Odometry
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
-from std_msgs.msg import String
+from std_msgs.msg import Empty, String
 from geometry_msgs.msg import TransformStamped
 from rclpy.time import Time
 from tf2_ros import Buffer, TransformBroadcaster, TransformListener
@@ -221,8 +230,18 @@ class SketchPF(Node):
         p = self.declare_parameter
         self.n = int(p("particles", 600).value)
         self.odom_topic = str(p("odom_topic", "/wheel_odom").value)
-        self.init = (float(p("init_x", -4.10).value), float(p("init_y", 4.90).value), float(p("init_yaw", 0.0).value))
-        self.global_init = bool(p("global_init", False).value)
+        # no built-in start position: a known start pose only if init_x, init_y AND init_yaw are given (tests)
+        self.init = (float(p("init_x", math.nan).value), float(p("init_y", math.nan).value),
+                     float(p("init_yaw", math.nan).value))
+        known_start = all(math.isfinite(v) for v in self.init)
+        self.global_init = bool(p("global_init", not known_start).value)
+        if not self.global_init and not known_start:
+            raise ValueError("global_init:=false needs a start pose: init_x, init_y and init_yaw")
+        # a latched global pose older than this filter is never used (see the module docstring)
+        self.t_start = self.get_clock().now().nanoseconds * 1e-9
+        self.reference = None                                        # (pose, age s) of an ignored old global pose
+        self.reloc_wanted = False                                    # ask the stationary localizer to look again
+        self.reloc_sent = None                                       # wall time of the last request
         self.global_mode = str(p("global_mode", "stationary").value)   # stationary | drive
         if self.global_mode not in ("stationary", "drive"):
             raise ValueError("global_mode must be 'stationary' or 'drive'")
@@ -283,7 +302,9 @@ class SketchPF(Node):
         self.pose_pub = self.create_publisher(PoseWithCovarianceStamped, "/localization/pose", 5)
         self.parts_pub = self.create_publisher(PoseArray, "/localization/particles", 2)
         self.status_pub = self.create_publisher(String, "/localization/status", 2)
+        self.reloc_pub = self.create_publisher(Empty, "/localization/relocalize", 2)
         self.create_timer(0.5, self.publish_particles)
+        self.create_timer(1.0, self.request_relocalize)
         start = (("UNKNOWN - waiting for the stationary localizer (/localization/global_pose), robot stays still"
                   if self.global_mode == "stationary" else
                   "UNKNOWN - global localization: drive the robot a few metres") if self.global_init else
@@ -380,8 +401,21 @@ class SketchPF(Node):
         t = msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9
         q = msg.pose.pose
         pose = (q.position.x, q.position.y, yaw_of(q.orientation))
+        if t < self.t_start:
+            # the localizer's LAST (latched) result, from before this filter started: the robot may have driven
+            # since. Keep it only as a reference and ask for a new look.
+            age = self.get_clock().now().nanoseconds * 1e-9 - t
+            self.reference = (pose, age)
+            self.reloc_wanted, self.reloc_sent = True, None
+            text = (f"old global pose ({pose[0]:.2f}, {pose[1]:.2f}, {math.degrees(pose[2]):.0f} deg) from "
+                    f"{age:.0f} s ago, before this filter started - NOT used (only a reference). Asking the "
+                    f"stationary localizer to look again: keep the robot still. No pose until then.")
+            self.get_logger().warn(text)
+            self.status_pub.publish(String(data=text))
+            return
         c = msg.pose.covariance
         stds = (math.sqrt(max(c[0], c[7], 0.01)), math.sqrt(max(c[35], math.radians(2) ** 2)))
+        self.reloc_wanted = False
         self.pending_global = (pose, t, stds)
         if self.odom_buf and self.info is not None:
             self.start_from_global(pose, t, stds)
@@ -401,8 +435,31 @@ class SketchPF(Node):
         text = (f"LOCALIZED (stationary global localization) at ({pose[0]:.2f}, {pose[1]:.2f}, "
                 f"{math.degrees(pose[2]):.0f} deg), spread {stds[0]:.2f} m / {math.degrees(stds[1]):.0f} deg - "
                 f"pose published on /localization/odom")
+        if self.reference is not None:
+            (rx, ry, ryaw), _ = self.reference
+            dyaw = math.degrees(abs(math.atan2(math.sin(pose[2] - ryaw), math.cos(pose[2] - ryaw))))
+            text += (f" (new look; the old pose ({rx:.2f}, {ry:.2f}, {math.degrees(ryaw):.0f} deg) was "
+                     f"{math.hypot(pose[0] - rx, pose[1] - ry):.2f} m / {dyaw:.0f} deg away)")
+            self.reference = None
         self.get_logger().warn(text)
         self.status_pub.publish(String(data=text))
+
+    def request_relocalize(self):
+        """After an old global pose was refused: ask the stationary localizer for a new look, once it is listening;
+        again every 30 s while no new result arrives (it restarts its look when the robot moves)."""
+        if not self.reloc_wanted:
+            return
+        now = time.monotonic()
+        if self.reloc_sent is not None and now - self.reloc_sent < 30.0:
+            return
+        if self.reloc_pub.get_subscription_count() == 0:
+            if self.reloc_sent is None:
+                self.get_logger().warn("no stationary localizer listening on /localization/relocalize - "
+                                       "start it (no pose is published before a new look)", throttle_duration_sec=10.0)
+            return
+        self.reloc_pub.publish(Empty())
+        self.reloc_sent = now
+        self.get_logger().info("asked the stationary localizer for a new look (/localization/relocalize)")
 
     def on_initialpose(self, msg: PoseWithCovarianceStamped):
         if not self.odom_buf:

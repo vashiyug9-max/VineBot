@@ -50,7 +50,7 @@ left_joint:
   rotation: 1
   stall_detection: 2
   amper_limit: 25.0
-  max_speed: 122.4     # Setting to min value. 
+  max_speed: 30.612  # wheel rpm at G=1000 = board MXRPM 1500 / ratio 49 (was 122.4: robot drove 4x too slow, 2026-12-08)
   max_acceleration: 1000.0
   max_deceleration: 1000.0
   max_forward: 100
@@ -68,7 +68,7 @@ right_joint:
   rotation: 1
   stall_detection: 2
   amper_limit: 25.0
-  max_speed: 122.4
+  max_speed: 30.612  # wheel rpm at G=1000 = board MXRPM 1500 / ratio 49 (was 122.4: robot drove 4x too slow, 2026-12-08)
   max_acceleration: 1000.0
   max_deceleration: 1000.0
   max_forward: 100

@@ -60,7 +60,8 @@ def main():
     ap.add_argument("--n", type=int, default=40)
     ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--gpu", type=int, default=0)
-    ap.add_argument("--band", type=float, nargs=2, default=(0.3, 2.0), help="wall heights used (m)")
+    ap.add_argument("--band", type=float, nargs=2, default=(1.2, 2.4),
+                    help="wall heights used (m), as stationary_localizer wall_band (was 0.3 2.0 before 2026-12-13)")
     ap.add_argument("--min_clear", type=float, default=0.4, help="m from obstacles for test poses")
     ap.add_argument("--tol_xy", type=float, default=1.0)
     ap.add_argument("--tol_yaw", type=float, default=15.0)

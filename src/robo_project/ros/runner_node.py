@@ -7,6 +7,7 @@ from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.qos import QoSProfile, QoSReliabilityPolicy, QoSDurabilityPolicy
 
 from geometry_msgs.msg import Twist, PoseStamped, PointStamped, TransformStamped
+from std_msgs.msg import Empty, String
 from nav_msgs.msg import Odometry, OccupancyGrid, Path
 from tf2_ros import TransformBroadcaster
 
@@ -67,6 +68,12 @@ MANOEUVRE_MARGINS_M = (0.04, 0.0)   # body outline margins tried for the manoeuv
 MANOEUVRE_MAX_EXPAND = 3000  # search effort limit
 MANOEUVRE_MAX_DIST_M = 1.0   # stay within this distance of where the manoeuvre started
 RECOVERY_MAX_S = 30.0        # give up (turn on the spot anyway) after this long
+# Manoeuvre search costs (s added per FULL move in the bad direction, proportional for less). Without them the
+# search only counted time (and reversing x1.5): with the waypoint behind, "drive forward first" always won and the
+# robot crept away from its path. Now a full move away from the waypoint costs MANOEUVRE_AWAY_COST extra (forward
+# away 1.0 s vs. backing towards it 0.75 s), and a move that increases the heading error MANOEUVRE_WRONG_TURN_COST.
+MANOEUVRE_AWAY_COST = 0.5
+MANOEUVRE_WRONG_TURN_COST = 0.3
 FRONT_GUARD_M = 0.12         # obstacle this close in front of the bumper (full width) -> no forward driving:
 FRONT_GUARD_REPORT_S = 3.0   # turn towards the waypoint; still blocked after this -> report it to the planner
 FRONT_GUARD_CELLS = 3
@@ -78,8 +85,17 @@ FRONT_GUARD_CELLS = 3
 # (Habitat lets a blocked robot slide sideways along a wall, so plain movement
 # is not enough).  If it is far less, report the spot ahead on /blocked_point;
 # motion_planner marks it as an obstacle and re-plans from the current pose.
-STALL_WINDOW_M = 0.40        # judge after this much commanded forward driving
-STALL_MIN_RATIO = 0.30       # stalled if actual forward motion < 30% of commanded
+STALL_WINDOW_M = 0.50        # judge after this much expected forward driving
+STALL_MIN_RATIO = 0.30       # stalled if actual forward motion < 30% of expected
+# The real robot does not reach the commanded speed at once: the motor controller ramps it up
+# (roboteq control.yaml linear max_acceleration 0.1 m/s^2) and odometry arrives late (wheels ~5 Hz).
+# Expected distance therefore follows a speed that rises at STALL_ACCEL from standstill, and the
+# first STALL_START_DELAY_S of each drive is not counted. Without this, every start from standstill
+# was reported as "Stalled" (0.06 m driven of 0.44 m) and a fake obstacle was put in front of the robot.
+STALL_ACCEL = 0.1            # m/s^2
+STALL_START_DELAY_S = 1.0    # s
+CHECK_EVERY_M = 0.5          # pose check at waypoints at least this far apart
+CHECK_TIMEOUT_S = 10.0
 BLOCKED_AHEAD_M = 0.25       # reported obstacle position: this far ahead of the robot
 
 
@@ -129,6 +145,15 @@ class RunnerNode(Node):
 
         self.cb_group = ReentrantCallbackGroup()
 
+        # 2026-12-08: pose check (stationary localizer) at a new goal and at waypoints, at least
+        # CHECK_EVERY_M apart; the robot holds until the answer. A corrected pose -> wait for the new path.
+        self._check_since = None            # time of the open request
+        self._check_wanted = False
+        self._check_at = None               # robot position at the last check
+        self.check_pub = self.create_publisher(Empty, '/localization/check_request', 2)
+        self.create_subscription(String, '/localization/check_result', self._check_result, 2,
+                                 callback_group=self.cb_group)
+
         # Subscribers
         self.create_subscription(Odometry, '/odom', self.get_odom, 10, callback_group=self.cb_group)
         self.create_subscription(PoseStamped, '/goal_pose', self.rviz_goal_callback, 10, callback_group=self.cb_group)
@@ -156,6 +181,7 @@ class RunnerNode(Node):
         self._recovery_t0 = None
         self._move = None
         self._plan = []
+        self._plan_blocked = 0
         self._front_since = None
         self._loop_lock = threading.Lock()
         self.robot_yaw = 0.0
@@ -295,6 +321,7 @@ class RunnerNode(Node):
 
     def rviz_goal_callback(self, msg):
         self.goal_received = True
+        self._check_wanted, self._check_at = True, None
         # motion_planner subscribes to /goal_pose too: it re-plans from the
         # current pose and publishes the new /planned_path, which
         # path_callback() then follows.
@@ -370,6 +397,7 @@ class RunnerNode(Node):
         self._recovery_t0 = None
         self._move = None
         self._plan = []
+        self._plan_blocked = 0
         self._reset_stall()
         print(f"Path received from motion_planner: {len(self.path)} waypoints. Following now.", flush=True)
 
@@ -382,7 +410,37 @@ class RunnerNode(Node):
         finally:
             self._loop_lock.release()
 
+    def _check_result(self, msg: String):
+        self._check_since = None
+        print(f"🔎 Pose check: {msg.data}", flush=True)
+        if msg.data.startswith("CORRECTED"):
+            self.path = []                  # planned from the wrong pose: wait for motion_planner's new path
+            self._reset_stall()
+
+    def _checking(self, odom_msg) -> bool:
+        """True while the robot must hold for a pose check."""
+        if self._check_wanted and self._check_since is None:
+            self._check_wanted = False
+            if self.check_pub.get_subscription_count() == 0:
+                return False                # no localizer running
+            p = odom_msg.pose.pose.position
+            self._check_at = (p.x, p.y)
+            self._check_since = time.time()
+            self.check_pub.publish(Empty())
+        if self._check_since is None:
+            return False
+        if time.time() - self._check_since > CHECK_TIMEOUT_S:
+            self._check_since = None
+            print("🔎 Pose check: no answer - driving on.", flush=True)
+            return False
+        self._publish_cmd_vel(0.0, 0.0)
+        self._drive_prev = None
+        return True
+
     def _path_follow_step(self):
+        odom_msg = self.latest_odom_msg_for_tf
+        if odom_msg is not None and (self._check_wanted or self._check_since is not None) and self._checking(odom_msg):
+            return
         if not self.path or self.path_goal_reached:
             return
         odom_msg = self.latest_odom_msg_for_tf
@@ -421,6 +479,8 @@ class RunnerNode(Node):
                 break
             self.waypoint_idx += 1
             self._log_throttled("wp", f"Waypoint {self.waypoint_idx}/{len(self.path)} reached.")
+            if self._check_at is None or math.hypot(rx - self._check_at[0], ry - self._check_at[1]) >= CHECK_EVERY_M:
+                self._check_wanted = True
 
         if self.waypoint_idx >= len(self.path):
             self._publish_cmd_vel(0.0, 0.0)
@@ -485,13 +545,26 @@ class RunnerNode(Node):
                 if self._move is None or now >= self._move[2]:
                     c, s_ = math.cos(ryaw), math.sin(ryaw)
                     wxr, wyr = c * (wx - rx) + s_ * (wy - ry), -s_ * (wx - rx) + c * (wy - ry)
-                    if not self._plan or not self._move_free(*self._plan[0]):
+                    # Keep a found plan to its end: re-plan only if its next move is blocked on TWO grids in a row.
+                    # (Re-planning on every flicker of the ML grid restarted the plan with its first moves - e.g.
+                    # "fwd fwd ... turn-L" - so the robot only ever crept forward and never reached the turn.)
+                    if self._plan and not self._move_free(*self._plan[0]):
+                        self._plan_blocked += 1
+                    else:
+                        self._plan_blocked = 0
+                    if self._plan and self._plan_blocked == 1:
+                        self._publish_cmd_vel(0.0, 0.0)          # one blocked look: wait for the next grid
+                        self._move = (0.0, 0.0, now + 0.2)
+                    elif not self._plan or self._plan_blocked >= 2:
+                        self._plan_blocked = 0
                         self._publish_cmd_vel(0.0, 0.0)          # stand still while searching
                         self._plan = self._plan_manoeuvre(wxr, wyr) or []
                         if self._plan:
                             print(f"   manoeuvre: {len(self._plan)} moves "
                                   f"({' '.join(self._move_name(v, w) for v, w in self._plan)})", flush=True)
-                    if self._plan:
+                    if self._plan_blocked == 1:
+                        pass                                     # holding (above) - keep the plan
+                    elif self._plan:
                         v, w = self._plan.pop(0)
                         self._move = (v, w, now + MANOEUVRE_STEP_S)
                     else:
@@ -504,6 +577,7 @@ class RunnerNode(Node):
             self._recovery_t0 = None
             self._move = None
             self._plan = []
+            self._plan_blocked = 0
             self._pivot_dir = d if d else self._choose_turn(angle_err, force=True)
         if self._pivoting and self._pivot_dir and abs(angle_err) > 0.6 and \
                 math.copysign(1.0, angle_err) != self._pivot_dir:
@@ -567,6 +641,8 @@ class RunnerNode(Node):
         self._drive_prev = None   # (time, x, y, yaw, commanded speed) of the last forward command
         self._stall_expected = 0.0
         self._stall_actual = 0.0
+        self._stall_v = 0.0       # modelled real speed (ramps up at STALL_ACCEL)
+        self._stall_drive_s = 0.0  # seconds of driving since standstill
 
     def _check_stall(self, rx: float, ry: float, ryaw: float) -> bool:
         """True (and obstacle reported) if commanded forward driving did not move
@@ -574,10 +650,17 @@ class RunnerNode(Node):
         now = time.time()
         prev = self._drive_prev
         self._drive_prev = None
-        if prev is not None and not self._gate_holds(now):
+        if prev is None or self._gate_holds(now):
+            # not driving forward (turning on the spot, manoeuvre) or held by the gate: next drive starts from 0
+            self._stall_v, self._stall_drive_s = 0.0, 0.0
+        elif prev is not None:
             t0, x0, y0, yaw0, v = prev
-            self._stall_expected += v * (now - t0)
-            self._stall_actual += (rx - x0) * math.cos(yaw0) + (ry - y0) * math.sin(yaw0)
+            dt = now - t0
+            self._stall_v = min(v, self._stall_v + STALL_ACCEL * dt)
+            self._stall_drive_s += dt
+            if self._stall_drive_s > STALL_START_DELAY_S:
+                self._stall_expected += self._stall_v * dt
+                self._stall_actual += (rx - x0) * math.cos(yaw0) + (ry - y0) * math.sin(yaw0)
         if self._stall_expected < STALL_WINDOW_M:
             return False
         expected, actual = self._stall_expected, self._stall_actual
@@ -793,6 +876,12 @@ class RunnerNode(Node):
                 step = MANOEUVRE_STEP_S * (1.5 if v < 0 else 1.0)
                 if prev_move is not None and prev_move[0] * v < 0:
                     step += 0.5                            # changing between forward and backward
+                # away from the waypoint / turning the wrong way costs extra (see MANOEUVRE_AWAY_COST)
+                away = math.hypot(wxr - nx, wyr - ny) - math.hypot(wxr - x, wyr - y)
+                step += MANOEUVRE_AWAY_COST * max(0.0, away) / (MANOEUVRE_V * MANOEUVRE_STEP_S)
+                worse = (abs(self._wrap_angle(math.atan2(wyr - ny, wxr - nx) - nth))
+                         - abs(self._wrap_angle(math.atan2(wyr - y, wxr - x) - th)))
+                step += MANOEUVRE_WRONG_TURN_COST * max(0.0, worse) / (MANOEUVRE_W * MANOEUVRE_STEP_S)
                 nid += 1
                 nodes[nid] = ((nx, ny, nth), cur, (v, w))
                 heapq.heappush(openq, (cost + step + h(nx, ny, nth), cost + step, nid, (nx, ny, nth), None))

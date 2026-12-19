@@ -7,12 +7,17 @@ import numpy as np
 import rclpy
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, QoSReliabilityPolicy, QoSDurabilityPolicy
-from geometry_msgs.msg import PoseStamped, PointStamped
+from geometry_msgs.msg import PoseStamped, PointStamped, PoseWithCovarianceStamped
+from std_msgs.msg import Empty
+from sensor_msgs.msg import PointCloud2
+from sensor_msgs_py.point_cloud2 import read_points
+from rclpy.qos import qos_profile_sensor_data
 from nav_msgs.msg import Path, OccupancyGrid, Odometry
 
 import time
 
 from robo_project.common.basic_types import PosePixels
+from robo_project.common.rig import lidar_to_base, load_rig
 # Compiled A* + path smoothing: same paths as planning/astar.py, ~30 ms instead of up to ~9 s.
 from robo_project.planning.fast_astar import run_astar, run_astar_cost, smooth_path
 
@@ -73,6 +78,19 @@ GOAL_SHIFT_MAX_M = 0.50
 GOAL_SHIFT_FAR_M = 0.50     # = GOAL_SHIFT_MAX_M: searching further (1.5 m tested) picked spots that only the SKETCH showed
 #                             as roomy (unseen by the ML) - in the tests that was worse, so it is off
 SOFT_WALL_COST = 20.0
+# 2026-12-08: True = drawn walls are SOLID: a path never goes through a wall of the drawing, neither by the
+# SOFT_WALL_COST crossing nor because the ML model saw free space there (on the real robot, with a map that
+# did not match the room, paths went through ~6 m of drawn wall). Blocked route = "NO PATH", robot stops.
+# False = the behaviour described above.
+SOLID_DRAWN_WALLS = True
+# 2026-12-08: LiDAR has priority over the drawing. A drawn wall counts (path goes around it) until the LiDAR, on the
+# way, sees THROUGH that place: its beams pass to something behind it. Then the drawing is wrong there and the cell
+# is free. Obstacles seen by the ML model or reported by runner_node still count.
+LIDAR_PRIORITY = True
+LIDAR_RANGE_M = 4.0         # how far the see-through is trusted
+LIDAR_STOP_SHORT_M = 0.25   # free only up to this far before the return
+LIDAR_MIN_SCANS = 3         # seen through in this many processed scans
+LIDAR_PERIOD_S = 0.5
 
 
 class MotionPlanner(Node):
@@ -113,6 +131,15 @@ class MotionPlanner(Node):
         self.create_subscription(PoseStamped, '/goal_pose', self.goal_callback, 10)
 
         self.blocked_points = []
+        self.replan_after = None    # set when the localizer corrected the robot's pose
+        self.robot_yaw = None
+        self.lidar_count = None     # per map cell: how many scans saw through it
+        self.lidar_t = 0.0
+        self.rig = load_rig("")
+        if LIDAR_PRIORITY:
+            self.create_subscription(PointCloud2, '/livox/lidar', self.lidar_callback, qos_profile_sensor_data)
+            self.create_subscription(PoseWithCovarianceStamped, '/initialpose', self.forget_lidar, 2)
+        self.create_subscription(Empty, '/localization/pose_corrected', self.pose_corrected_callback, 2)
         self.create_subscription(PointStamped, '/blocked_point', self.blocked_callback, 10)
 
         self.ml_occ = None          # bool H x W: obstacles seen by the ML model
@@ -170,6 +197,54 @@ class MotionPlanner(Node):
     def odom_callback(self, msg: Odometry):
         self.robot_x = float(msg.pose.pose.position.x)
         self.robot_y = float(msg.pose.pose.position.y)
+        q = msg.pose.pose.orientation
+        self.robot_yaw = math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z))
+
+    def forget_lidar(self, _msg=None):
+        self.lidar_count = None             # placed with a pose that is no longer valid
+
+    def lidar_callback(self, msg: PointCloud2):
+        if self.grid is None or self.robot_yaw is None or time.monotonic() - self.lidar_t < LIDAR_PERIOD_S:
+            return
+        self.lidar_t = time.monotonic()
+        s = read_points(msg, field_names=("x", "y", "z"), skip_nans=True)
+        pts = np.column_stack([s["x"], s["y"], s["z"]]).astype(np.float64)
+        if msg.header.frame_id not in ("", "base_footprint"):
+            pts = lidar_to_base(pts, self.rig)
+        self.add_scan(pts, self.robot_x, self.robot_y, self.robot_yaw)
+
+    def add_scan(self, pts, rx, ry, yaw, n_bearings: int = 720):
+        """Count, per map cell, the scans whose beams pass through it to a return further away."""
+        rob = self.rig.get("robot", {"length": 1.15, "width": 0.60})
+        lid = self.rig.get("lidar", {})
+        sx, sy = float(lid.get("x", 0.0)), float(lid.get("y", 0.0))
+        x, y, z = pts[:, 0], pts[:, 1], pts[:, 2]
+        own = (np.abs(x) <= rob["length"] / 2 + 0.05) & (np.abs(y) <= rob["width"] / 2 + 0.05)
+        keep = (z >= 0.10) & (z <= 1.80) & ~own & (np.hypot(x - sx, y - sy) >= 0.15)
+        x, y = x[keep], y[keep]
+        if len(x) == 0:
+            return
+        nearest = np.full(n_bearings, np.inf)           # nearest return per direction (any height)
+        b = ((np.arctan2(y - sy, x - sx) + np.pi) / (2 * np.pi) * n_bearings).astype(int) % n_bearings
+        np.minimum.at(nearest, b, np.hypot(x - sx, y - sy))
+        if self.lidar_count is None:
+            self.lidar_count = np.zeros(self.grid.shape, np.uint16)
+        res, ox, oy = self.map_resolution, self.map_origin_x, self.map_origin_y
+        R = LIDAR_RANGE_M + 1.0
+        c0, c1 = max(0, int((rx - R - ox) / res)), min(self.map_width, int((rx + R - ox) / res) + 1)
+        r0, r1 = max(0, int((ry - R - oy) / res)), min(self.map_height, int((ry + R - oy) / res) + 1)
+        if c0 >= c1 or r0 >= r1:
+            return
+        wx = ox + (np.arange(c0, c1)[None, :] + 0.5) * res - rx
+        wy = oy + (np.arange(r0, r1)[:, None] + 0.5) * res - ry
+        c, sn = math.cos(yaw), math.sin(yaw)
+        dx, dy = c * wx + sn * wy - sx, -sn * wx + c * wy - sy
+        rng = np.hypot(dx, dy)
+        near = nearest[((np.arctan2(dy, dx) + np.pi) / (2 * np.pi) * n_bearings).astype(int) % n_bearings]
+        seen_through = np.isfinite(near) & (rng <= LIDAR_RANGE_M) & (rng < near - LIDAR_STOP_SHORT_M)
+        win = self.lidar_count[r0:r1, c0:c1]
+        win[seen_through] = np.minimum(win[seen_through] + 1, 1000)
+        win[np.isfinite(near) & (np.abs(rng - near) <= 0.10)] = 0        # a return here: something IS there
 
     def goal_callback(self, msg: PoseStamped):
         self.goal_x = float(msg.pose.position.x)
@@ -277,7 +352,20 @@ class MotionPlanner(Node):
 
     # ── Planning ──────────────────────────────────────────────────────────────
 
+    def pose_corrected_callback(self, _msg):
+        self.get_logger().warn("Pose corrected by the localizer: dropping the old path, re-planning.")
+        self.blocked_points = []            # reported at positions computed with the wrong pose
+        self.forget_lidar()
+        self.ml_occ = None
+        self.last_path_msg = None
+        self.planned = True
+        self.replan_after = time.monotonic() + 1.5      # the new pose and a fresh obstacle map arrive first
+
     def try_plan(self):
+        if self.replan_after is not None:
+            if time.monotonic() < self.replan_after:
+                return
+            self.replan_after, self.planned, self.start_time = None, False, time.monotonic()
         if self.planned and self.no_path_since is not None \
                 and time.monotonic() - self.no_path_since > NO_PATH_RETRY_S:
             self.planned = False   # retry: the ML obstacle map may have changed
@@ -318,9 +406,16 @@ class MotionPlanner(Node):
         # /map uses the ROS convention (0 = free, 100 = wall, -1 = unknown);
         # A* wants 1 = free, 0 = wall.  Grow the walls by INFLATION_M.
         free = (self.grid == 0).astype(np.uint8)
+        if LIDAR_PRIORITY and self.lidar_count is not None:
+            opened = (self.lidar_count >= LIDAR_MIN_SCANS) & (free == 0)
+            free[opened] = 1               # the LiDAR sees through here: the drawing is wrong
+            if opened.any():
+                self.get_logger().info(f"LiDAR sees through {opened.sum() * self.map_resolution ** 2:.1f} m^2 of drawn "
+                                       f"wall - treated as free")
         n_ml = 0
         if self.ml_occ is not None:
-            free[self.ml_free] = 1         # free space seen by the ML model overrides drawn walls
+            if not SOLID_DRAWN_WALLS:
+                free[self.ml_free] = 1     # free space seen by the ML model overrides drawn walls
             free[self.ml_occ] = 0          # obstacles seen by the ML model
             n_ml = int(self.ml_occ.sum())
         disc = np.zeros_like(free)         # obstacles reported by runner_node (robot got stuck)
@@ -352,7 +447,7 @@ class MotionPlanner(Node):
             for p in path:
                 if cost[int(p.r), int(p.c)] > 1.0:
                     soft[int(p.r), int(p.c)] = 1
-            n_soft = int(soft.sum())
+            n_soft = 0 if SOLID_DRAWN_WALLS else int(soft.sum())
             if n_soft:
                 # smoothing may only use the unseen-wall cells A* chose (not cut more of them)
                 nav_map = (astar_map | cv2.dilate(soft, np.ones((5, 5), np.uint8))).astype(np.uint8)
@@ -438,7 +533,7 @@ class MotionPlanner(Node):
         model has not seen yet near the drawn room (and its inflation band), inf = blocked (seen by
         the model, reported by runner_node, or far outside the drawn room). Walls are grown by
         INFLATION_M as in the normal map."""
-        hard = (disc > 0) | (self.far_wall & (free == 0))
+        hard = (disc > 0) | ((free == 0) if SOLID_DRAWN_WALLS else (self.far_wall & (free == 0)))
         if self.ml_occ is not None:
             hard |= self.ml_occ
         hard_inf = cv2.dilate(hard.astype(np.uint8), kernel) > 0
