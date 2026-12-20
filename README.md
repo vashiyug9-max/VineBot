@@ -1,5 +1,7 @@
 # VineBot: navigation on a hand-drawn map
 
+[Kurzfassung auf Deutsch](docs/README.de.md)
+
 VineBot is a tracked robot that finds its way around a room using only a **photo of a hand-drawn floor sketch**.
 No accurate map has to be recorded first.
 
@@ -54,6 +56,18 @@ flowchart LR
 | Planner and path follower | A* with clearance for the 1.15 x 0.60 m body; checks the swept area before turning on the spot | [`planning/motion_planner.py`](src/robo_project/planning/motion_planner.py), [`ros/runner_node.py`](src/robo_project/ros/runner_node.py) |
 | Simulation | Habitat scene of the lab with the robot's cameras and a LiDAR model built from a real Mid-360 recording | [`sim/`](src/robo_project/sim) |
 | Real robot | Motor control, joystick, odometry, and a confirmation before the robot moves | [`src/vinebot_bringup`](src/vinebot_bringup) |
+
+## Operator control and safety
+
+The robot drives by itself, but a person stays in control:
+
+- **Approval:** by default, the robot waits at every waypoint until the operator confirms the move. One answer can
+  also approve all remaining waypoints of a goal ([`motion_confirm.py`](src/vinebot_bringup/vinebot_bringup/motion_confirm.py)).
+- **Manual override:** when the joystick is connected, its commands have priority over autonomous driving. It only
+  drives while a button is held ([`joy_gate.py`](src/vinebot_bringup/vinebot_bringup/joy_gate.py)).
+- **Stop:** a joystick button blocks all drive commands. The motor controller also stops if no new command arrives
+  within 0.25 s. The separate emergency stop remote remains the real emergency stop.
+- **Unsure means wait:** if the start position is not clear, the robot asks instead of guessing.
 
 ## Results
 
