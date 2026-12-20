@@ -13,10 +13,11 @@ No accurate map has to be recorded first.
 
 **Built with:** ROS 2 Humble, Python, PyTorch, OpenCV, Habitat simulator, Livox Mid-360 LiDAR, RealSense D455
 
-![Simulation run: the robot localizes itself on the sketch and drives to the goal](docs/images/demo.gif)
+[![Simulation run: the robot localizes itself on the sketch and drives to the goal](docs/images/demo.gif)](docs/images/demo.mp4)
 
-*Simulation run. Green is the true pose, red is where the robot thinks it is. The robot is never given its start
-position. In this run the start was found with 0.20 m error.*
+*Simulation run at 5x speed ([full HD video](docs/images/demo.mp4)). Green is the true pose, red is where the robot
+thinks it is. The robot is never given its start position. In this run the start was found with 0.20 m error. The camera
+views were rendered again in higher resolution from the recorded positions.*
 
 ## The problem
 
@@ -137,8 +138,8 @@ Tracked base with a Roboteq motor controller, Livox Mid-360 LiDAR, RealSense D45
 
 ## My contribution
 
-I am Yug Vashi. This was a team project with five students, running since April 2026. I worked on simulation and path planning from the
-start, and later also on localization, integration and testing. Work marked *(joint)* was done together with a teammate.
+I am Yug Vashi. This was a team project with five students, running since April 2026. I worked on simulation and path
+planning from the start, and later also on localization, integration and testing. Work marked *(joint)* was done together with a teammate.
 
 ### What I built
 
