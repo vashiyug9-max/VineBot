@@ -137,7 +137,7 @@ Tracked base with a Roboteq motor controller, Livox Mid-360 LiDAR, RealSense D45
 
 ## My contribution
 
-This was a team project with five students, running since April 2026. I worked on simulation and path planning from the
+I am Yug Vashi. This was a team project with five students, running since April 2026. I worked on simulation and path planning from the
 start, and later also on localization, integration and testing. Work marked *(joint)* was done together with a teammate.
 
 ### What I built
