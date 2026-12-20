@@ -143,12 +143,12 @@ start, and later also on localization, integration and testing. Work marked *(jo
 ### What I built
 
 **Simulation**
-- Bridge between the Habitat simulator and ROS 2, with live camera images, odometry and a robot model in RViz
-  *(joint)*. The current version is [`habitat_bridge.py`](src/robo_project/sim/habitat_bridge.py).
+- Bridge between the Habitat simulator and ROS 2. It publishes live camera images and odometry, and moves the robot
+  from ROS drive commands. The current version is [`habitat_bridge.py`](src/robo_project/sim/habitat_bridge.py).
 - Extraction of top-down maps from 3D scenes, as a first source of maps for the planner.
 - Script that generated 5,000 panoramic images with exact positions, used to train the team's early networks.
-- Simulation of the lab with the robot's measured sensor positions, and a LiDAR model based on a real Mid-360
-  recording *(joint)*.
+- The robot's measured sensor positions in the simulated lab, and a LiDAR model based on a real Mid-360 recording
+  *(joint)*. The 3D model of the lab was made by a teammate.
 
 **Path planning**
 - First A* planner, tested on Gibson apartments, on curved maps and then on hand-drawn maps.
@@ -179,7 +179,8 @@ start, and later also on localization, integration and testing. Work marked *(jo
 
 ## Credits
 
-My teammates developed the other parts, including the neural networks, earlier particle filter versions, the robot
-hardware work and later improvements to the start localization. The approach is based on Coarse Map Navigation (CMN).
+My teammates developed the other parts, including the 3D lab model, the neural networks, earlier particle filter
+versions, the robot hardware work and later improvements to the start localization. The approach is based on Coarse
+Map Navigation (CMN).
 `serial`, `ps4_ros2`, `roboteq_controller_ros2` and `vinebot_description` come from earlier VineBot work and other
 authors; see each `package.xml`. The network was pre-trained on the M2DGR dataset (Yin et al., RA-L 2022).
