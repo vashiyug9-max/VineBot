@@ -135,9 +135,21 @@ Tracked base with a Roboteq motor controller, Livox Mid-360 LiDAR, RealSense D45
 - The robot needs a compass, or a person choosing between two candidates, in symmetric rooms.
 - Next: measure accuracy on the real robot against a reference, and test in a second building.
 
+## My contribution
+
+This was a team project. My work was mainly on the simulation, system integration and testing:
+
+- **Simulation setup:** worked on the Habitat simulation of the lab and on running the full ROS 2 pipeline in it.
+- **Integration:** brought localization, the occupancy network, the planner and the path follower together in one
+  workspace, including updates from teammates.
+- **Testing tool:** came up with `loc_check.py`, which starts from a known position and checks every stage from the
+  sensors to the planner.
+- **Debugging:** worked on the wrong robot position in RViz, the mismatch between the simulated room and the newer
+  map, and failed start-up localization.
+- **Documentation:** step-by-step guides, so that others can run the simulation and the robot.
+
 ## Credits
 
-This is a team project. It builds on the shared workspace of
-[Pratham09032004](https://github.com/Pratham09032004/robo_project_ws) and on work by other team members. `serial`,
-`ps4_ros2`, `roboteq_controller_ros2` and `vinebot_description` come from earlier VineBot work and other authors; see
-each `package.xml`. The network was pre-trained on the M2DGR dataset (Yin et al., RA-L 2022).
+Other parts were developed by my teammates. `serial`, `ps4_ros2`, `roboteq_controller_ros2` and `vinebot_description`
+come from earlier VineBot work and other authors; see each `package.xml`. The network was pre-trained on the M2DGR
+dataset (Yin et al., RA-L 2022).
