@@ -3,11 +3,11 @@ They are attached to the GitHub release "vinebot-v3" of this repository.
 
 Download into this folder (run from the workspace root):
 
-  wget -O runs/vinebot_v3/vinebot_v3.pt https://github.com/vashiyug9-max/yug/releases/download/vinebot-v3/vinebot_v3.pt
+  wget -O runs/vinebot_v3/vinebot_v3.pt https://github.com/vashiyug9-max/VineBot/releases/download/vinebot-v3/vinebot_v3.pt
 
 Check that the file is complete (must print the same number):
 
   sha256sum runs/vinebot_v3/vinebot_v3.pt
   36b0d7599b7f2d0bb868a4902c2b25b04f93cac05f908a7f89142f366079a466
 
-Release page: https://github.com/vashiyug9-max/yug/releases/tag/vinebot-v3
+Release page: https://github.com/vashiyug9-max/VineBot/releases/tag/vinebot-v3

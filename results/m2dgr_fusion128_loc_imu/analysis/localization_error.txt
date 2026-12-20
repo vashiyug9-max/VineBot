@@ -1,4 +1,0 @@
-bag /home/yug/robo_project_ws_merged/results/m2dgr_fusion128_loc_imu/bag: 32863 poses over 741 s, robot drove 35.8 m
-LOCALIZATION   position error (m): mean 0.497  median 0.410  p95 1.010  max 1.113
-               heading error (deg): mean 1.565  median 0.580  p95 5.750  max 9.800
-WHEEL ODOMETRY only (no localization), position error (m): mean 0.673  median 0.783  p95 0.799  max 0.910

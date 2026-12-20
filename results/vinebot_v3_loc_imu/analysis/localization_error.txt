@@ -1,4 +1,0 @@
-bag /home/yug/robo_project_ws_merged/results/vinebot_v3_loc_imu/bag: 15280 poses over 367 s, robot drove 63.2 m
-LOCALIZATION   position error (m): mean 0.645  median 0.624  p95 1.143  max 1.218
-               heading error (deg): mean 4.908  median 4.197  p95 11.126  max 12.811
-WHEEL ODOMETRY only (no localization), position error (m): mean 0.426  median 0.401  p95 0.899  max 0.928

@@ -15,12 +15,12 @@
 #
 # Stop everything: close the window, or ./run_sim_all.sh stop
 WS="$(cd "$(dirname "$0")" && pwd)"
-PY=/home/yug/miniconda3/envs/habitat/bin/python
+PY=${PY:-$HOME/miniconda3/envs/habitat/bin/python}   # python of the conda env "habitat"
 LOG="$WS/logs/sim_run"
-# SKETCH=imr_lab8_paper_old ./run_sim_all.sh : the sketch lined up with the Habitat scene (imr_lab8_calibrated is now
-# the NEW real-room drawing v2 of 2026-12-08). Comparison models (2026-12-11, temporary):
-#   SKETCH=imr_lab8_paper_old VINEBOT_COMPARE=4a MODEL=$HOME/robo_project_ws_merged/runs/vinebot_compare/C1_cameras_only.pt ./run_sim_all.sh
-SKETCH=${SKETCH:-imr_lab8_calibrated}
+# Map: the simulator needs imr_lab8_paper_old (lined up with the Habitat scene). imr_lab8_calibrated is the new drawing
+# of the REAL room (2026-12-08): only for the robot. Another sketch: SKETCH=<name> ./run_sim_all.sh
+# Comparison models: VINEBOT_COMPARE=1|2|4a|4b MODEL=<C1_cameras_only.pt or C2_cameras_depth.pt> ./run_sim_all.sh
+SKETCH=${SKETCH:-imr_lab8_paper_old}
 read -r SX SY SYAW <<< "${START:--4.1 4.9 0.0}"
 read -r GX GY <<< "${GOAL:-0.0 0.0}"
 for v in SX SY SYAW GX GY; do printf -v $v "%.3f" "${!v}"; done   # ROS wants 3.000, not 3
@@ -50,7 +50,7 @@ unset GTK_PATH GTK_EXE_PREFIX GDK_PIXBUF_MODULE_FILE GDK_PIXBUF_MODULEDIR LOCPAT
 if [ "$1" == "pick" ]; then   # stage 1: only the map and RViz; 0_pick starts the rest after your clicks
   tab 5_runner_map "$PY -m robo_project.ros.runner_node --ros-args -p sketch_map:=$SKETCH -r /odom:=/localization/odom"
   tab 11_rviz "sleep 2; rviz2 -d src/vinebot_description/config/display_localization.rviz"
-  tab 0_pick "/usr/bin/python3 src/robo_project/sim/tools/loc_check.py rviz"
+  tab 0_pick "/usr/bin/python3 src/robo_project/sim/tools/loc_check.py rviz --sketch $SKETCH"
   echo "map + RViz started: choose the spawn and goal (RViz or the 0_pick tab)"; exit 0
 fi
 tab 1_habitat "$PY -m robo_project.sim.habitat_bridge --ros-args -p start_x:=$SX -p start_y:=$SY -p start_yaw:=$SYAW -r /cmd_vel:=/cmd_vel_confirmed"

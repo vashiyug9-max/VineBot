@@ -2,8 +2,8 @@
 <package format="3">
   <name>robo_project</name>
   <version>0.0.0</version>
-  <description>CMN navigation project</description>
-  <maintainer email="robot_@todo.todo">robot_</maintainer>
+  <description>VineBot: localization and navigation on a hand-drawn map with a learned local occupancy grid</description>
+  <maintainer email="vashiyug9@users.noreply.github.com">vashiyug9-max</maintainer>
   <license>MIT</license>
 
   <depend>rclpy</depend>

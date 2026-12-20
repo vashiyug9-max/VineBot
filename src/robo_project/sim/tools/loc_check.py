@@ -40,7 +40,8 @@ import numpy as np
 
 WS = Path(__file__).resolve().parents[4] if (Path(__file__).resolve().parents[4] / "run_sim_all.sh").exists() \
     else Path.home() / "robo_project_ws_merged"
-SKETCH = "imr_lab8_calibrated"
+SKETCH = "imr_lab8_paper_old"            # simulation: the sketch lined up with the Habitat scene
+SKETCH_REAL = "imr_lab8_calibrated"      # real robot: the drawing of the real room (2026-12-08)
 ROBOT_HALF_W = 0.30        # m, half of the 0.60 m track width
 TURN_RADIUS = 0.65         # m, half diagonal of the 1.15 x 0.60 m footprint (turning on the spot)
 POS_OK, POS_WARN = 0.30, 0.60      # m
@@ -131,7 +132,7 @@ def pick(args):
         print("\nPlace the real robot there, start the pipeline (autonomy.launch.py), then this check runs.")
         input("Press Enter when the pipeline is running ... ")
         return check(argparse.Namespace(sim=False, true=[sx, sy, syaw], goal=[gx, gy], timeout=args.timeout,
-                                        watch=False, lidar_topic=args.lidar_topic))
+                                        watch=False, lidar_topic=args.lidar_topic, sketch=args.sketch))
     if not args.launch:
         print(f'\nsimulation:  cd {WS} && START="{start}" GOAL="{goal}" ./run_sim_all.sh')
         print("then:        /usr/bin/python3 src/robo_project/sim/tools/loc_check.py check --sim")
@@ -139,9 +140,10 @@ def pick(args):
     print("\nstopping an old simulation (if any) and starting run_sim_all.sh ...")
     subprocess.run([str(WS / "run_sim_all.sh"), "stop"], cwd=WS, stdout=subprocess.DEVNULL)
     time.sleep(3)
-    subprocess.run([str(WS / "run_sim_all.sh")], cwd=WS, env=dict(os.environ, START=start, GOAL=goal), check=True)
+    subprocess.run([str(WS / "run_sim_all.sh")], cwd=WS, env=dict(os.environ, START=start, GOAL=goal, SKETCH=args.sketch),
+                   check=True)
     return check(argparse.Namespace(sim=True, true=None, goal=[gx, gy], timeout=args.timeout, watch=args.watch,
-                                    lidar_topic=args.lidar_topic))
+                                    lidar_topic=args.lidar_topic, sketch=args.sketch))
 
 
 # ── pick in RViz (stage 1 of ./run_sim_all.sh pick) ─────────────────────────
@@ -245,7 +247,7 @@ def rviz_pick(args):
     s = f"{start[0]:.2f} {start[1]:.2f} {start[2]:.3f}"
     g = f"{goal[0]:.2f} {goal[1]:.2f}"
     print(f"\nstarting: spawn {s} (x y yaw rad), goal {g} - in a new window", flush=True)
-    env = dict(os.environ, START=s, GOAL=g, SKIP="5_runner_map 11_rviz")
+    env = dict(os.environ, START=s, GOAL=g, SKETCH=args.sketch, SKIP="5_runner_map 11_rviz")
     subprocess.run([str(WS / "run_sim_all.sh")], cwd=WS, env=env, check=True)
     return check(argparse.Namespace(sim=True, true=None, goal=list(goal), timeout=args.timeout, watch=args.watch,
                                     lidar_topic=args.lidar_topic, sketch=args.sketch))
@@ -549,14 +551,14 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("rviz", help="(used by ./run_sim_all.sh pick) spawn + goal from RViz, then start and check")
-    r.add_argument("--sketch", default=SKETCH)
+    r.add_argument("--sketch", default=None, help=f"default: {SKETCH} (simulation), {SKETCH_REAL} (real robot)")
     r.add_argument("--watch", action="store_true")
     r.add_argument("--print-only", action="store_true",
                    help="only print the chosen start / goal as ready-to-copy commands (no automatic start)")
     r.add_argument("--timeout", type=float, default=150.0)
     r.add_argument("--lidar_topic", default="/livox/lidar")
     a = sub.add_parser("pick", help="click start and goal on the map")
-    a.add_argument("--sketch", default=SKETCH)
+    a.add_argument("--sketch", default=None, help=f"default: {SKETCH} (simulation), {SKETCH_REAL} (real robot)")
     a.add_argument("--launch", action="store_true", help="simulation: start run_sim_all.sh and check")
     a.add_argument("--real", action="store_true", help="real robot: check against the clicked start pose")
     a.add_argument("--watch", action="store_true")
@@ -570,8 +572,11 @@ def main():
     c.add_argument("--timeout", type=float, default=120.0)
     c.add_argument("--watch", action="store_true")
     c.add_argument("--lidar_topic", default="/livox/lidar")
-    c.add_argument("--sketch", default=SKETCH)
+    c.add_argument("--sketch", default=None, help=f"default: {SKETCH} (simulation), {SKETCH_REAL} (real robot)")
     args = ap.parse_args()
+    if args.sketch is None:
+        real = getattr(args, "real", False) or getattr(args, "true", None) is not None
+        args.sketch = SKETCH_REAL if real else SKETCH
     sys.exit({"pick": pick, "rviz": rviz_pick, "check": check}[args.cmd](args))
 
 
