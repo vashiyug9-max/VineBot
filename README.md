@@ -1,8 +1,17 @@
 # VineBot: navigation on a hand-drawn map
 
-VineBot is a tracked robot that drives indoors using a **photo of a hand-drawn floor sketch** as its only map.
-It works out where it is on the sketch, predicts the obstacles around it from cameras and LiDAR, plans a path
-and drives to the goal. The system runs in ROS 2 Humble, in a Habitat simulation and on the real robot.
+VineBot is a tracked robot that finds its way around a room using only a **photo of a hand-drawn floor sketch**.
+No accurate map has to be recorded first.
+
+**In short**
+
+- **Goal:** put the robot anywhere in the room, choose a destination, and let it drive there safely.
+- **Localization:** it compares what its LiDAR sees with the sketch to find out where it is.
+- **Obstacles:** a neural network combines four cameras, LiDAR and depth to predict free and blocked space around it.
+- **Driving:** it plans a path around obstacles and asks for confirmation before it moves.
+- **Result:** 6 of 6 goals reached without a collision in simulation. It has also driven to goals on the real robot.
+
+**Built with:** ROS 2 Humble, Python, PyTorch, OpenCV, Habitat simulator, Livox Mid-360 LiDAR, RealSense D455
 
 ![Simulation run: the robot localizes itself on the sketch and drives to the goal](docs/images/demo.gif)
 
