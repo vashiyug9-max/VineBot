@@ -162,6 +162,8 @@ start, and later also on localization, integration and testing. Work marked *(jo
 - Tracking particle filter that uses odometry and the predicted obstacles *(joint)*.
 
 **Integration and testing**
+- First running version of the main ROS 2 node, `runner_node`. It connected the camera, LiDAR and odometry data to the
+  CMN navigation code. Today [`runner_node.py`](src/robo_project/ros/runner_node.py) follows the planned path.
 - One shared ROS 2 workspace for simulation, planning, localization and the network *(joint)*.
 - [`loc_check.py`](src/robo_project/sim/tools/loc_check.py), which tests every stage from a known start position.
 - Step-by-step guides for the simulation and the robot.
