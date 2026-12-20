@@ -137,36 +137,49 @@ Tracked base with a Roboteq motor controller, Livox Mid-360 LiDAR, RealSense D45
 
 ## My contribution
 
-This was a team project. I worked on it from the first simulation experiments in April 2026 to the tests on the real
-robot, mainly on these parts:
+This was a team project with five students, running since April 2026. I worked on simulation and path planning from the
+start, and later also on localization, integration and testing. Work marked *(joint)* was done together with a teammate.
 
-**Simulation environment**
-- Wrote the first Habitat bridge, which connects the simulator to ROS 2 and publishes the robot's camera, depth,
-  LiDAR and odometry data. The current [`habitat_bridge.py`](src/robo_project/sim/habitat_bridge.py) grew out of it.
-- Set up the lab scene with its navigation mesh, and placed the robot's sensors as they are on the real robot.
-- Added a LiDAR model based on a real Mid-360 recording, so that the simulated LiDAR misses low obstacles near the
-  robot as the real one does.
+### What I built
+
+**Simulation**
+- Bridge between the Habitat simulator and ROS 2, with live camera images, odometry and a robot model in RViz
+  *(joint)*. The current version is [`habitat_bridge.py`](src/robo_project/sim/habitat_bridge.py).
+- Extraction of top-down maps from 3D scenes, as a first source of maps for the planner.
+- Script that generated 5,000 panoramic images with exact positions, used to train the team's early networks.
+- Simulation of the lab with the robot's measured sensor positions, and a LiDAR model based on a real Mid-360
+  recording *(joint)*.
+
+**Path planning**
+- First A* planner, tested on Gibson apartments, on curved maps and then on hand-drawn maps.
+- Conversion of the planned path into drive commands, and goals set by clicking in RViz.
+- Conversion of a photo of a sketch into a grid the planner can use.
+- Faster A* with smoother paths, a safety distance to walls, and parking spots with room to turn *(joint)*.
 
 **Localization**
-- Worked on the particle filter that tracks the robot on the sketch, and on the first version of the stationary
-  localizer, which finds the start position without driving around.
-- Gave the sketches a real size in metres. The first map was about 27 % too small in one direction and 18 % in the other.
-- Fixed the missing map to odometry transform that showed the robot in the wrong place in RViz.
-
-**Path planning and driving**
-- Corrected the A* planner so that a wall drawn in the wrong place no longer blocks the robot, and goals too close to
-  a wall are moved to a spot where the robot fits.
-- Fixed the robot freezing near drawn walls, and added a check of the space it needs before it turns on the spot.
+- Start localization without a given position. In early December the robot found itself from 5 of 5 chosen start
+  positions in simulation, with 0.09 to 0.28 m error.
+- Tracking particle filter that uses odometry and the predicted obstacles *(joint)*.
 
 **Integration and testing**
-- Merged the separate workspaces into one ROS 2 workspace, with one folder per task and a single start script.
-- Set up repeatable tests with six goals, collision checks and localization error.
-- Came up with [`loc_check.py`](src/robo_project/sim/tools/loc_check.py), which tests every stage from a known position.
-- Wrote the step-by-step guides for the simulation and the robot.
+- One shared ROS 2 workspace for simulation, planning, localization and the network *(joint)*.
+- [`loc_check.py`](src/robo_project/sim/tools/loc_check.py), which tests every stage from a known start position.
+- Step-by-step guides for the simulation and the robot.
+
+### What I debugged
+
+| Problem | Cause and fix |
+|---|---|
+| Robot and map did not line up | Habitat and ROS use different axes. Aligned the map, odometry and robot frames *(joint)* |
+| Robot could not move at all | It started inside a wall. Set a valid start, and moved blocked positions to the nearest free cell |
+| RViz crashed on larger maps | The map size was fixed in the code. It is now read from the map |
+| Robot froze near drawn walls | The sketch can be 1 m off. What the sensors see now overrides the drawing *(joint)* |
+| Robot shown in the wrong place in RViz | The map to odometry transform was missing |
+| Start position 10 m off in simulation | The sketch of the real room was used, which does not match the simulated room |
 
 ## Credits
 
-My teammates also worked on these parts and developed others, including later improvements to the stationary
-localizer. `serial`, `ps4_ros2`, `roboteq_controller_ros2` and `vinebot_description`
-come from earlier VineBot work and other authors; see each `package.xml`. The network was pre-trained on the M2DGR
-dataset (Yin et al., RA-L 2022).
+My teammates developed the other parts, including the neural networks, earlier particle filter versions, the robot
+hardware work and later improvements to the start localization. The approach is based on Coarse Map Navigation (CMN).
+`serial`, `ps4_ros2`, `roboteq_controller_ros2` and `vinebot_description` come from earlier VineBot work and other
+authors; see each `package.xml`. The network was pre-trained on the M2DGR dataset (Yin et al., RA-L 2022).
