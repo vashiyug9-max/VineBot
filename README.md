@@ -137,19 +137,36 @@ Tracked base with a Roboteq motor controller, Livox Mid-360 LiDAR, RealSense D45
 
 ## My contribution
 
-This was a team project. My work was mainly on the simulation, system integration and testing:
+This was a team project. I worked on it from the first simulation experiments in April 2026 to the tests on the real
+robot, mainly on these parts:
 
-- **Simulation setup:** worked on the Habitat simulation of the lab and on running the full ROS 2 pipeline in it.
-- **Integration:** brought localization, the occupancy network, the planner and the path follower together in one
-  workspace, including updates from teammates.
-- **Testing tool:** came up with `loc_check.py`, which starts from a known position and checks every stage from the
-  sensors to the planner.
-- **Debugging:** worked on the wrong robot position in RViz, the mismatch between the simulated room and the newer
-  map, and failed start-up localization.
-- **Documentation:** step-by-step guides, so that others can run the simulation and the robot.
+**Simulation environment**
+- Wrote the first Habitat bridge, which connects the simulator to ROS 2 and publishes the robot's camera, depth,
+  LiDAR and odometry data. The current [`habitat_bridge.py`](src/robo_project/sim/habitat_bridge.py) grew out of it.
+- Set up the lab scene with its navigation mesh, and placed the robot's sensors as they are on the real robot.
+- Added a LiDAR model based on a real Mid-360 recording, so that the simulated LiDAR misses low obstacles near the
+  robot as the real one does.
+
+**Localization**
+- Worked on the particle filter that tracks the robot on the sketch, and on the first version of the stationary
+  localizer, which finds the start position without driving around.
+- Gave the sketches a real size in metres. The first map was about 27 % too small in one direction and 18 % in the other.
+- Fixed the missing map to odometry transform that showed the robot in the wrong place in RViz.
+
+**Path planning and driving**
+- Corrected the A* planner so that a wall drawn in the wrong place no longer blocks the robot, and goals too close to
+  a wall are moved to a spot where the robot fits.
+- Fixed the robot freezing near drawn walls, and added a check of the space it needs before it turns on the spot.
+
+**Integration and testing**
+- Merged the separate workspaces into one ROS 2 workspace, with one folder per task and a single start script.
+- Set up repeatable tests with six goals, collision checks and localization error.
+- Came up with [`loc_check.py`](src/robo_project/sim/tools/loc_check.py), which tests every stage from a known position.
+- Wrote the step-by-step guides for the simulation and the robot.
 
 ## Credits
 
-Other parts were developed by my teammates. `serial`, `ps4_ros2`, `roboteq_controller_ros2` and `vinebot_description`
+My teammates also worked on these parts and developed others, including later improvements to the stationary
+localizer. `serial`, `ps4_ros2`, `roboteq_controller_ros2` and `vinebot_description`
 come from earlier VineBot work and other authors; see each `package.xml`. The network was pre-trained on the M2DGR
 dataset (Yin et al., RA-L 2022).
